@@ -1,3 +1,4 @@
+// SQLite local (data/vertice.db). Na primeira vez copia o dados.json pra dentro das tabelas.
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
@@ -6,12 +7,14 @@ import { hashSenha } from "@/lib/senha";
 
 export { hojeSp };
 
+// Guardo a conexão no global pra o hot reload do Next não abrir o arquivo duas vezes.
 const globalForDb = globalThis as unknown as { verticeDb?: Database.Database };
 
 function caminhoBanco(): string {
   return process.env.VERTICE_DB || path.join(process.cwd(), "data", "vertice.db");
 }
 
+// Cria as tabelas se ainda não existirem e, só na primeira vez, carrega o pacote oficial.
 function migrar(db: Database.Database) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS meta (
@@ -141,11 +144,14 @@ function migrar(db: Database.Database) {
   }
 }
 
+// dados.json é o pacote do teste. Não edito esse arquivo na mão.
 export function lerPacote() {
   const arquivo = path.join(process.cwd(), "dados.json");
   return JSON.parse(fs.readFileSync(arquivo, "utf8"));
 }
 
+// Copia regionais, planos, faixas e a lista de veículos do JSON pro banco.
+// Listas (ufs, faixas, composição) vão como texto JSON na coluna.
 export function semearCatalogo(db: Database.Database) {
   const dados = lerPacote();
   const regional = db.prepare("INSERT INTO regionais (pos, id, nome, ufs) VALUES (?, ?, ?, ?)");
@@ -256,6 +262,7 @@ export function semearCatalogo(db: Database.Database) {
   }
 }
 
+// Dois logins de teste. A senha já entra hasheada, nunca em texto puro.
 function semearUsuarios(db: Database.Database) {
   const inserir = db.prepare(
     `INSERT INTO usuarios (id, nome, email, senha_hash, papel, whatsapp, base_id, ativo)
@@ -281,12 +288,13 @@ function semearUsuarios(db: Database.Database) {
   );
 }
 
+// Abre o banco (ou reusa o que já está aberto) e roda a migração.
 export function getDb(): Database.Database {
   if (globalForDb.verticeDb) return globalForDb.verticeDb;
   const arquivo = caminhoBanco();
   fs.mkdirSync(path.dirname(arquivo), { recursive: true });
   const db = new Database(arquivo);
-  db.pragma("journal_mode = WAL");
+  db.pragma("journal_mode = WAL"); // aguenta leitura enquanto grava, ajuda no OneDrive
   migrar(db);
   globalForDb.verticeDb = db;
   return db;
@@ -297,6 +305,7 @@ export function fecharConexao() {
   globalForDb.verticeDb = undefined;
 }
 
+// Número sequencial (NEG-0001, proposta 000001). A transação evita dois iguais ao mesmo tempo.
 export function proximoNumero(nome: "negociacao" | "cotacao"): number {
   const db = getDb();
   const tx = db.transaction(() => {

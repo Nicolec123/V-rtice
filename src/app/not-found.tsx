@@ -1,3 +1,4 @@
+// Página de quando a rota não existe, inclusive proposta com token errado.
 import Link from "next/link";
 import { Marca } from "@/components/Marca";
 

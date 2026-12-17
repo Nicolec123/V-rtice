@@ -1,3 +1,4 @@
+// HTML de todas as páginas. As duas fontes da marca ficam aqui.
 import type { Metadata } from "next";
 import { Figtree, Fraunces } from "next/font/google";
 import "./globals.css";

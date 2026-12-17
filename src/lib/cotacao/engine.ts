@@ -11,9 +11,11 @@ import type {
   Tabela,
 } from "@/lib/cotacao/tipos";
 
+// Motor da cotação. A tela só mostra o que essa função devolver. Não muda preço na mão.
 const TIPOS = new Set(["carro", "moto", "caminhao"]);
 const CUPONS = new Set([5, 10, 15]);
 
+// Tira acento, espaço e pontuação pra comparar "HYUNDAI" com "Hyundai".
 export function normalizarNome(valor: string): string {
   return valor
     .normalize("NFD")
@@ -22,6 +24,7 @@ export function normalizarNome(valor: string): string {
     .replace(/[^A-Z0-9]/g, "");
 }
 
+// Soma dias numa data "2026-12-14" sem depender do fuso. A proposta vale +7 dias.
 export function somarDias(iso: string, dias: number): string {
   const [ano, mes, dia] = iso.split("-").map(Number);
   const data = new Date(Date.UTC(ano, mes - 1, dia));
@@ -29,6 +32,7 @@ export function somarDias(iso: string, dias: number): string {
   return data.toISOString().slice(0, 10);
 }
 
+// Recusa 2026-02-31. O Date do JS aceitaria e empurraria pro mês seguinte.
 function dataValida(iso: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
   const [ano, mes, dia] = iso.split("-").map(Number);
@@ -53,6 +57,9 @@ type Classe = {
   anoMinimo: number | null;
 };
 
+// Descobre a categoria (carro, importado, moto...). Caminhão é direto.
+// Nos outros, primeiro procura a versão exata. Se não achar, a família mais longa.
+// Se empatar, ganha quem tem o desempate menor.
 function classificarVeiculo(
   catalogo: Catalogo,
   tabela: Tabela,
@@ -116,12 +123,14 @@ function classificarVeiculo(
     }
   }
 
+  // Versão exata ganha de família. "Corolla Cross" não pode cair na família "Corolla".
   const versoes = achados.filter((item) => item.tipo === "versao");
   const pool = versoes.length > 0 ? versoes : achados;
   pool.sort((a, b) => b.comprimento - a.comprimento || a.desempate - b.desempate);
   return { classe: pool[0] ?? null, direto: false };
 }
 
+// Confere o que chegou antes de procurar tabela. Cupom só pode ser 5, 10 ou 15.
 function validarEntrada(entrada: EntradaCotacao): ResultadoErro | null {
   if (!dataValida(entrada.data)) {
     return erro("entrada_invalida", "Data da cotação inválida.");
@@ -166,6 +175,7 @@ function validarEntrada(entrada: EntradaCotacao): ResultadoErro | null {
   return null;
 }
 
+// Pega a tabela da regional que vale na data. Se tiver mais de uma, fica a que começou por último.
 function escolherTabela(catalogo: Catalogo, regional: Regional, data: string): Tabela | null {
   const candidatas = catalogo.tabelas.filter((tabela) => {
     if (tabela.regional !== regional.id) return false;
@@ -177,6 +187,8 @@ function escolherTabela(catalogo: Catalogo, regional: Regional, data: string): T
   return candidatas[0] ?? null;
 }
 
+// Monta um plano: serviços da regional, adicionais marcados, cupom e adesão combinada.
+// Adicional que não está na composição é ignorado. Dois que se excluem geram erro.
 function montarPlano(
   catalogo: Catalogo,
   plano: Plano,
@@ -217,6 +229,7 @@ function montarPlano(
     };
   });
 
+  // Cupom só na mensalidade final. Adesão e participação não mudam.
   const base = mensalidadeTabela + adicionaisCentavos;
   const cupom = entrada.cupom_pct ?? null;
   const mensalidadeFinal =
@@ -254,6 +267,7 @@ function montarPlano(
   };
 }
 
+// Função principal. Devolve ok, erro ou fora da tabela. A proposta usa esse objeto inteiro.
 export function cotar(catalogo: Catalogo, entrada: EntradaCotacao): Resultado {
   const invalida = validarEntrada(entrada);
   if (invalida) return invalida;
@@ -263,6 +277,7 @@ export function cotar(catalogo: Catalogo, entrada: EntradaCotacao): Resultado {
 
   const uf = (entrada.uf ?? "").trim().toUpperCase();
   let regional: Regional | undefined;
+  // Sem UF, só aceito se a base tiver uma regional só. Com UF, a regional é a do estado.
   if (!uf) {
     if (base.regionais.length !== 1) {
       return erro("uf_obrigatoria", "Escolha o estado de circulação.");
@@ -322,6 +337,7 @@ export function cotar(catalogo: Catalogo, entrada: EntradaCotacao): Resultado {
     };
   }
 
+  // Acima do teto a gente não cota. Não existe "usar o teto no lugar do valor".
   const teto = tabela.teto_centavos?.[classe.categoriaId];
   if (typeof teto === "number" && entrada.valor_fipe_centavos > teto) {
     return {
@@ -350,6 +366,7 @@ export function cotar(catalogo: Catalogo, entrada: EntradaCotacao): Resultado {
   }
 
   const planosOrdenados = [...catalogo.planos].sort((a, b) => a.ordem - b.ordem);
+  // Carro nacional: Essencial e Principal. Importado e caminhonete: só Principal. Moto: só Motocicleta.
   const disponiveis = planosOrdenados.filter((plano) => {
     if (!plano.regionais.includes(regional.id)) return false;
     const preco = faixa.mensalidades?.[plano.id];
@@ -406,6 +423,7 @@ export function cotar(catalogo: Catalogo, entrada: EntradaCotacao): Resultado {
     },
     cobra_rastreador: Boolean(faixa.cobra_rastreador),
     adesao_tabela_centavos: adesaoTabela,
+    // A adesão da cotação é a do plano escolhido. Sem escolha, fica a da tabela.
     adesao_final_centavos: escolhido ? escolhido.adesao_final_centavos : adesaoTabela,
     cupom_pct: entrada.cupom_pct ?? null,
     planos,
@@ -413,6 +431,7 @@ export function cotar(catalogo: Catalogo, entrada: EntradaCotacao): Resultado {
   };
 }
 
+// Enxuga o resultado pro teste dos 10 casos. Tira texto de serviço e deixa os números.
 export function paraConferencia(resultado: Resultado): Conferencia {
   if (resultado.status === "erro") {
     return { status: "erro", codigo: resultado.codigo, mensagem: resultado.mensagem };

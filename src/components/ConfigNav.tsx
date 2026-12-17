@@ -14,12 +14,18 @@ const ITENS = [
   { href: "/configuracao/usuarios", nome: "Usuários" },
 ];
 
+function ativo(href: string, caminho: string) {
+  if (href === "/configuracao") return caminho === "/configuracao";
+  return caminho === href || caminho.startsWith(`${href}/`);
+}
+
+/** Menu de cabeçalho da configuração. Um item = um assunto. */
 export function ConfigNav() {
   const caminho = usePathname();
   return (
-    <nav className="subnav">
+    <nav className="menu-config" aria-label="Configuração">
       {ITENS.map((item) => (
-        <Link key={item.href} href={item.href} className={caminho === item.href ? "ativo" : ""}>
+        <Link key={item.href} href={item.href} className={ativo(item.href, caminho) ? "ativo" : ""}>
           {item.nome}
         </Link>
       ))}

@@ -1,3 +1,5 @@
+// Consulta a FIPE por nós, pra não expor a API no navegador e pra poder guardar o resultado.
+// Só entra quem está logado. A resposta fica 10 minutos na memória.
 import { NextResponse } from "next/server";
 import { usuarioAtual } from "@/lib/auth";
 import { parseReais } from "@/lib/dinheiro";
@@ -7,6 +9,7 @@ export const runtime = "nodejs";
 const TIPOS = new Set(["cars", "motorcycles", "trucks"]);
 const cache = new Map<string, { expira: number; corpo: unknown }>();
 
+// A FIPE às vezes manda um array, às vezes { modelos } ou { anos }. Eu deixo tudo no mesmo formato.
 function listaDe(corpo: unknown): { code: string; name: string }[] {
   const bruto = Array.isArray(corpo)
     ? corpo
@@ -48,6 +51,7 @@ export async function GET(request: Request) {
   else if (recurso === "price" && marca && modelo && ano) caminho = `/${tipo}/brands/${marca}/models/${modelo}/years/${ano}`;
   else return NextResponse.json({ erro: "Consulta FIPE incompleta." }, { status: 400 });
 
+  // Se a mesma consulta já veio faz menos de 10 min, não chamo a FIPE de novo.
   const agora = Date.now();
   const guardado = cache.get(caminho);
   let corpo = guardado && guardado.expira > agora ? guardado.corpo : null;

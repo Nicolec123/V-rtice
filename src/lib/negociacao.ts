@@ -39,6 +39,7 @@ export type CadastroLimpo = {
   data: string;
 };
 
+// Confere o formulário antes de gravar. Vendedor não escolhe base: usa a do cadastro dele.
 export function validarCadastro(
   dados: CadastroNegociacao,
   usuario: Usuario,
@@ -105,6 +106,7 @@ export function validarCadastro(
   };
 }
 
+// Tira lixo do ajuste (plano, adicionais, adesão, cupom) antes de mandar pro motor.
 export function limparAjuste(ajuste: Ajuste | null | undefined): {
   plano: string | null;
   adicionais: Record<string, string[]>;

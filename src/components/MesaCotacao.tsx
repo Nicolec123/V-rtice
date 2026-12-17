@@ -1,5 +1,7 @@
 "use client";
 
+// Mesa da negociação, em 4 passos: cliente, veículo, onde/quando, plano.
+// O preço vai atualizando sozinho. "Gerar cotação" é o que congela a proposta.
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { gerarCotacao, preverCotacao, salvarCadastro } from "@/actions/negociacoes";
@@ -10,6 +12,10 @@ import type { Resultado } from "@/lib/cotacao/tipos";
 import type { Ajuste } from "@/lib/negociacao";
 import { UFS, nomeUf } from "@/lib/ufs";
 import { linkWhatsapp } from "@/lib/whatsapp";
+import { Passos } from "@/shared/ui/Passos";
+
+// A barra de progresso usa esses nomes. O próximo passo só libera depois do Continuar.
+const PASSOS_MESA = ["Cliente", "Veículo", "Onde e quando", "Plano e proposta"];
 
 type BaseOpcao = { id: string; nome: string };
 
@@ -69,7 +75,20 @@ export function MesaCotacao({
   const [erro, setErro] = useState("");
   const [proposta, setProposta] = useState<{ token: string; numero: string } | null>(null);
   const [ocupado, setOcupado] = useState("");
+  const [passo, setPasso] = useState(0); // passo que está na tela agora
+  const [liberado, setLiberado] = useState(0); // até onde a pessoa já pode voltar clicando na barra
+  const [confirmarGerar, setConfirmarGerar] = useState(false);
+  const [confirmarSalvar, setConfirmarSalvar] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    if (!mensagem && !erro) return;
+    const timer = setTimeout(() => {
+      setMensagem("");
+      setErro("");
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [mensagem, erro]);
 
   const cadastro = useMemo(() => {
     const centavos = parseReais(valor);
@@ -104,6 +123,7 @@ export function MesaCotacao({
     };
   }, [adesoes, adicionais, cupom, plano]);
 
+  // Espera 280ms depois da última digitação pra não cotar a cada tecla.
   useEffect(() => {
     let vivo = true;
     const timer = setTimeout(async () => {
@@ -167,14 +187,10 @@ export function MesaCotacao({
     <div className="grade" style={{ gap: "1rem" }}>
       {erro ? <p className="aviso aviso-erro">{erro}</p> : null}
       {mensagem ? <p className="aviso aviso-ok">{mensagem}</p> : null}
+      <Passos itens={PASSOS_MESA} atual={passo} liberado={liberado} onIr={setPasso} />
 
-      <section className="cartao" style={{ padding: "1rem", display: "grid", gap: "0.75rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: "0.8rem", flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0 }}>Cliente e veículo</h2>
-          <button className="btn btn-ghost btn-miudo" type="button" onClick={aoSalvar} disabled={ocupado === "salvar"}>
-            {ocupado === "salvar" ? "Salvando…" : "Salvar cadastro"}
-          </button>
-        </div>
+      <section className="cartao" style={{ padding: "1rem", display: passo === 0 ? "grid" : "none", gap: "0.75rem" }}>
+        <h2 style={{ margin: 0 }}>Cliente</h2>
         <div className="grade grade-3">
           <label className="campo">
             <span>Nome</span>
@@ -189,7 +205,18 @@ export function MesaCotacao({
             <input value={email} onChange={(evento) => setEmail(evento.target.value)} />
           </label>
         </div>
-        <div className="grade grade-3">
+        <p className="ajuda" style={{ margin: 0 }}>Salvar guarda o nome e o contato. Não gera a proposta e não muda a etapa. Continuar é o que segue para o veículo.</p>
+        <div className="passos-nav">
+          <button className="btn btn-ghost" type="button" onClick={() => setConfirmarSalvar(true)} disabled={ocupado === "salvar"}>
+            {ocupado === "salvar" ? "Salvando…" : "Salvar cliente"}
+          </button>
+          <button className="btn btn-primary" type="button" onClick={() => { setLiberado((atual) => Math.max(atual, 1)); setPasso(1); }}>Continuar para o veículo</button>
+        </div>
+      </section>
+
+      <section className="cartao" style={{ padding: "1rem", display: passo === 1 ? "grid" : "none", gap: "0.75rem" }}>
+        <h2 style={{ margin: 0 }}>Veículo</h2>
+        <div className="grade grade-2">
           <label className="campo">
             <span>Placa</span>
             <input value={placa} onChange={(evento) => setPlaca(evento.target.value.toUpperCase())} />
@@ -200,16 +227,6 @@ export function MesaCotacao({
               <option value="carro">Carro</option>
               <option value="moto">Moto</option>
               <option value="caminhao">Caminhão</option>
-            </select>
-          </label>
-          <label className="campo">
-            <span>Circula em</span>
-            <select value={uf} onChange={(evento) => setUf(evento.target.value)}>
-              {UFS.map((item) => (
-                <option key={item.sigla} value={item.sigla}>
-                  {item.nome}
-                </option>
-              ))}
             </select>
           </label>
         </div>
@@ -241,11 +258,36 @@ export function MesaCotacao({
             <span>Valor FIPE</span>
             <input value={valor} onChange={(evento) => setValor(evento.target.value)} inputMode="decimal" />
           </label>
-          <label className="campo">
-            <span>Data da cotação</span>
-            <input type="date" value={data} onChange={(evento) => setData(evento.target.value)} />
-          </label>
         </div>
+        <p className="ajuda" style={{ margin: 0 }}>Salvar guarda a placa e a FIPE. A proposta com número só nasce em Gerar cotação.</p>
+        <div className="passos-nav">
+          <button className="btn btn-ghost" type="button" onClick={() => setPasso(0)}>Etapa anterior</button>
+          <div className="acoes-form passos-direita">
+            <button className="btn btn-ghost" type="button" onClick={() => setConfirmarSalvar(true)} disabled={ocupado === "salvar"}>
+              {ocupado === "salvar" ? "Salvando…" : "Salvar veículo"}
+            </button>
+            <button className="btn btn-primary" type="button" onClick={() => { setLiberado((atual) => Math.max(atual, 2)); setPasso(2); }}>Continuar para onde e quando</button>
+          </div>
+        </div>
+      </section>
+
+      <section className="cartao" style={{ padding: "1rem", display: passo === 2 ? "grid" : "none", gap: "0.75rem" }}>
+        <h2 style={{ margin: 0 }}>Data e região</h2>
+        <label className="campo">
+          <span>Circula em</span>
+          <select value={uf} onChange={(evento) => setUf(evento.target.value)}>
+            {UFS.map((item) => (
+              <option key={item.sigla} value={item.sigla}>
+                {item.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="campo">
+          <span>Data da cotação</span>
+          <input type="date" value={data} onChange={(evento) => setData(evento.target.value)} />
+          <small className="ajuda">A tabela vigente é a desta data.</small>
+        </label>
         {admin ? (
           <label className="campo">
             <span>Base</span>
@@ -258,9 +300,19 @@ export function MesaCotacao({
             </select>
           </label>
         ) : null}
+        <p className="ajuda" style={{ margin: 0 }}>A regional e a tabela saem deste estado e desta data. O plano fica no próximo passo.</p>
+        <div className="passos-nav">
+          <button className="btn btn-ghost" type="button" onClick={() => setPasso(1)}>Etapa anterior</button>
+          <div className="acoes-form passos-direita">
+            <button className="btn btn-ghost" type="button" onClick={() => setConfirmarSalvar(true)} disabled={ocupado === "salvar"}>
+              {ocupado === "salvar" ? "Salvando…" : "Salvar data"}
+            </button>
+            <button className="btn btn-primary" type="button" onClick={() => { setLiberado((atual) => Math.max(atual, 3)); setPasso(3); }}>Continuar para o plano</button>
+          </div>
+        </div>
       </section>
 
-      <section className="cartao" style={{ padding: "1rem", display: "grid", gap: "0.8rem" }}>
+      <section className="cartao" style={{ padding: "1rem", display: passo === 3 ? "grid" : "none", gap: "0.8rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: "0.8rem", flexWrap: "wrap", alignItems: "end" }}>
           <div>
             <h2 style={{ margin: 0 }}>Planos</h2>
@@ -317,7 +369,7 @@ export function MesaCotacao({
                 </p>
               </article>
             </div>
-            <div className="grade grade-2">
+            <div className="planos-mesa">
               {resultado.planos.map((item) => (
                 <article key={item.id} className={`plano ${item.selecionado ? "escolhido" : ""}`}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
@@ -372,7 +424,7 @@ export function MesaCotacao({
                       ))}
                     </div>
                   ) : null}
-                  <details>
+                  <details className="saiba">
                     <summary>Ver {item.servicos.length} serviços</summary>
                     <ul style={{ margin: "0.4rem 0 0", paddingLeft: "1.1rem" }}>
                       {item.servicos.map((servico) => (
@@ -386,17 +438,20 @@ export function MesaCotacao({
           </>
         ) : null}
 
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <button className="btn btn-primary" type="button" onClick={aoGerar} disabled={ocupado === "gerar"}>
-            {ocupado === "gerar" ? "Gerando…" : "Gerar cotação"}
-          </button>
-          <button
-            className="btn btn-ghost"
-            type="button"
-            onClick={() => preverCotacao({ cadastro, ajuste }).then(setResultado)}
-          >
-            Recalcular
-          </button>
+        <p className="ajuda" style={{ margin: 0 }}>Salvar guarda o que já foi preenchido. Gerar cotação é o que cria a proposta com número.</p>
+        <div className="passos-nav">
+          <button className="btn btn-ghost" type="button" onClick={() => setPasso(2)}>Etapa anterior</button>
+          <div className="acoes-form passos-direita">
+            <button className="btn btn-ghost" type="button" onClick={() => setConfirmarSalvar(true)} disabled={ocupado === "salvar"}>
+              {ocupado === "salvar" ? "Salvando…" : "Salvar cadastro"}
+            </button>
+            <button className="btn btn-ghost" type="button" onClick={() => preverCotacao({ cadastro, ajuste }).then(setResultado)}>
+              Recalcular
+            </button>
+            <button className="btn btn-primary" type="button" onClick={() => setConfirmarGerar(true)} disabled={ocupado === "gerar"}>
+              {ocupado === "gerar" ? "Gerando…" : "Gerar cotação"}
+            </button>
+          </div>
         </div>
         {proposta ? (
           <div className="cartao" style={{ padding: "0.9rem", display: "grid", gap: "0.6rem", background: "var(--color-pine-2)" }}>
@@ -423,6 +478,32 @@ export function MesaCotacao({
           </div>
         ) : null}
       </section>
+      {confirmarSalvar ? (
+        <div className="popup" role="dialog" aria-modal="true">
+          <div className="popup-caixa confirma">
+            <p className="olho">Confirmar</p>
+            <h2>Salvar o cadastro</h2>
+            <p>Guarda cliente, veículo e data. A proposta numerada só nasce em Gerar cotação.</p>
+            <div className="popup-acoes">
+              <button className="btn btn-ghost" type="button" onClick={() => setConfirmarSalvar(false)}>Cancelar</button>
+              <button className="btn btn-primary" type="button" onClick={() => { setConfirmarSalvar(false); void aoSalvar(); }}>Confirmar</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {confirmarGerar ? (
+        <div className="popup" role="dialog" aria-modal="true">
+          <div className="popup-caixa confirma">
+            <p className="olho">Confirmar</p>
+            <h2>Gerar a cotação</h2>
+            <p>Isso grava um retrato com número. Se a tabela mudar depois, estes valores continuam os mesmos.</p>
+            <div className="popup-acoes">
+              <button className="btn btn-ghost" type="button" onClick={() => setConfirmarGerar(false)}>Cancelar</button>
+              <button className="btn btn-primary" type="button" onClick={() => { setConfirmarGerar(false); void aoGerar(); }}>Confirmar</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

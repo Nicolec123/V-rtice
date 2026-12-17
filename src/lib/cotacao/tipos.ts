@@ -1,3 +1,4 @@
+// Formas dos dados. O motor e a proposta leem esses tipos. Preço sempre em centavos.
 export type Regional = {
   id: string;
   nome: string;

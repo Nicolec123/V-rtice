@@ -1,5 +1,6 @@
 "use server";
 
+// Ações da negociação: criar, salvar, prever o preço e congelar a proposta.
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { exigirUsuario } from "@/lib/auth";
@@ -16,6 +17,7 @@ function basesValidas(): string[] {
   return obterCatalogo().bases.map((base) => base.id);
 }
 
+// Atualiza cliente, veículo e o ajuste (plano, cupom, adesão). Não mexe na etapa.
 function gravarNegociacao(id: string, dados: CadastroLimpo, ajuste: ReturnType<typeof limparAjuste>) {
   getDb()
     .prepare(
@@ -44,6 +46,7 @@ function gravarNegociacao(id: string, dados: CadastroLimpo, ajuste: ReturnType<t
     );
 }
 
+// Começa no funil como "Novo lead". O número sai do contador (NEG-0001, 0002...).
 export async function criarNegociacao(entrada: CadastroNegociacao): Promise<{ erro: string } | void> {
   const usuario = await exigirUsuario();
   const validado = validarCadastro(entrada, usuario, basesValidas());
@@ -82,6 +85,7 @@ export async function criarNegociacao(entrada: CadastroNegociacao): Promise<{ er
   redirect(`/negociacoes/${id}`);
 }
 
+// Salva o que foi digitado sem gerar proposta. Dá pra voltar depois e cotar.
 export async function salvarCadastro(entrada: {
   id: string;
   cadastro: CadastroNegociacao;
@@ -96,6 +100,7 @@ export async function salvarCadastro(entrada: {
   return { ok: true };
 }
 
+// Só chama o motor. A tela de preview usa isso e não grava nada.
 function calcular(dados: CadastroLimpo, ajuste: ReturnType<typeof limparAjuste>) {
   return cotar(obterCatalogo(), {
     data: dados.data,
@@ -113,6 +118,7 @@ function calcular(dados: CadastroLimpo, ajuste: ReturnType<typeof limparAjuste>)
   });
 }
 
+// Preço ao vivo, enquanto a pessoa mexe em plano e adicional. Ainda não é a proposta.
 export async function preverCotacao(entrada: {
   cadastro: CadastroNegociacao;
   ajuste: Ajuste;
@@ -125,6 +131,8 @@ export async function preverCotacao(entrada: {
   return calcular(validado.cadastro, limparAjuste(entrada.ajuste));
 }
 
+// Congela a cotação. O snapshot guarda cliente, veículo e todos os planos.
+// Se a tabela mudar depois, a proposta antiga continua igual.
 export async function gerarCotacao(entrada: {
   id: string;
   cadastro: CadastroNegociacao;
@@ -189,6 +197,7 @@ export async function gerarCotacao(entrada: {
     )
     .run(randomUUID(), numero, token, entrada.id, usuario.id, JSON.stringify(snapshot), agora);
 
+  // A primeira proposta tira o card de "Novo lead" e coloca em "Cotação".
   if (row.etapa === "novo_lead") {
     getDb()
       .prepare("UPDATE negociacoes SET etapa = 'cotacao', atualizada_em = ? WHERE id = ?")
@@ -198,6 +207,7 @@ export async function gerarCotacao(entrada: {
   return { ok: true, token, numero: snapshot.numero, resultado };
 }
 
+// Arrasta o card no funil. Perdida precisa de um motivo com pelo menos 3 letras.
 export async function moverEtapa(formData: FormData) {
   await exigirUsuario();
   const id = String(formData.get("id") ?? "");
@@ -225,6 +235,7 @@ export async function moverEtapa(formData: FormData) {
   redirect(`${destino}?ok=${encodeURIComponent("Etapa atualizada.")}`);
 }
 
+// Quando o vendedor manda a proposta, o card vai pra "Em negociação".
 export async function marcarEnviada(formData: FormData) {
   await exigirUsuario();
   const id = String(formData.get("id") ?? "");

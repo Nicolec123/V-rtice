@@ -1,6 +1,9 @@
 "use client";
 
+// Busca marca, modelo, ano e preço na FIPE. Se a API falhar, a pessoa digita na mão.
+
 import { useEffect, useState } from "react";
+import { pedirMarcas } from "@/lib/fipeCliente";
 
 const TIPO_FIPE: Record<string, string> = {
   carro: "cars",
@@ -27,6 +30,7 @@ export function FipeAssistente({
   const [carregando, setCarregando] = useState("");
 
   useEffect(() => {
+    let vivo = true;
     setMarcas([]);
     setModelos([]);
     setAnos([]);
@@ -34,27 +38,31 @@ export function FipeAssistente({
     setModelo("");
     setAno("");
     setErro("");
+    setCarregando("marcas");
+    pedirMarcas(TIPO_FIPE[tipo] ?? "cars")
+      .then((opcoes) => {
+        if (!vivo) return;
+        setMarcas(opcoes);
+        if (!opcoes.length) setErro("A FIPE não devolveu marcas. Digite à mão.");
+      })
+      .catch((erroBusca: unknown) => {
+        if (!vivo) return;
+        setErro(erroBusca instanceof Error ? erroBusca.message : "Falha na FIPE.");
+      })
+      .finally(() => {
+        if (vivo) setCarregando("");
+      });
+    return () => {
+      vivo = false;
+    };
   }, [tipo]);
 
+  // Passa pela nossa rota /api/fipe. Se der erro, eu mostro a mensagem e a pessoa digita na mão.
   async function buscar(url: string) {
     const resposta = await fetch(url);
     const corpo = await resposta.json();
     if (!resposta.ok) throw new Error(corpo.erro || "Falha na FIPE.");
     return corpo;
-  }
-
-  async function carregarMarcas() {
-    setCarregando("marcas");
-    setErro("");
-    try {
-      const corpo = await buscar(`/api/fipe?tipo=${TIPO_FIPE[tipo] ?? "cars"}&recurso=brands`);
-      setMarcas(corpo.opcoes ?? []);
-      if (!corpo.opcoes?.length) setErro("A FIPE não devolveu marcas. Digite à mão.");
-    } catch (erroBusca) {
-      setErro(erroBusca instanceof Error ? erroBusca.message : "Falha na FIPE.");
-    } finally {
-      setCarregando("");
-    }
   }
 
   async function aoEscolherMarca(codigo: string) {
@@ -119,12 +127,7 @@ export function FipeAssistente({
 
   return (
     <div className="cartao" style={{ padding: "0.9rem", display: "grid", gap: "0.7rem", background: "var(--color-warn)" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: "0.6rem", flexWrap: "wrap" }}>
-        <strong>Buscar na FIPE</strong>
-        <button className="btn btn-ghost btn-miudo" type="button" onClick={carregarMarcas}>
-          {carregando === "marcas" ? "Buscando…" : marcas.length ? "Atualizar marcas" : "Carregar marcas"}
-        </button>
-      </div>
+      <strong>Buscar na FIPE{carregando === "marcas" ? " · buscando marcas…" : ""}</strong>
       <p className="ajuda" style={{ margin: 0 }}>
         A consulta pública às vezes recusa. Se isso acontecer, digite marca, modelo, ano e valor nos campos abaixo.
       </p>
@@ -133,7 +136,7 @@ export function FipeAssistente({
         <label className="campo">
           <span>Marca FIPE</span>
           <select value={marca} onChange={(evento) => aoEscolherMarca(evento.target.value)}>
-            <option value="">{marcas.length ? "Escolha" : "Carregue as marcas"}</option>
+            <option value="">{carregando === "marcas" ? "Buscando…" : marcas.length ? "Escolha" : "Sem marcas agora"}</option>
             {marcas.map((item) => (
               <option key={item.code} value={item.code}>
                 {item.name}

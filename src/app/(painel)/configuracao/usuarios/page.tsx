@@ -1,94 +1,56 @@
-import { alternarUsuario, salvarUsuario } from "@/actions/config";
+// Lista de quem entra no sistema. Dá pra desligar o acesso sem apagar a pessoa.
+import Link from "next/link";
 import { Aviso } from "@/components/Aviso";
-import { BotaoSubmit } from "@/components/BotaoSubmit";
-import { exigirAdmin } from "@/lib/auth";
-import { obterCatalogo } from "@/lib/catalogo";
+import { GradeTabela } from "@/shared/ui/GradeTabela";
 import { getDb } from "@/lib/db";
 
-type UsuarioLinha = {
-  id: string;
-  nome: string;
-  email: string;
-  papel: string;
-  whatsapp: string;
-  base_id: string | null;
-  ativo: number;
-};
+type UsuarioLinha = { id: string; nome: string; email: string; papel: string; base_id: string | null; ativo: number };
 
-export default async function Usuarios({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
+export default async function Usuarios({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; q?: string }> }) {
   const sp = await searchParams;
-  const eu = await exigirAdmin();
-  const bases = obterCatalogo().bases;
-  const usuarios = getDb()
-    .prepare("SELECT id, nome, email, papel, whatsapp, base_id, ativo FROM usuarios ORDER BY nome")
-    .all() as UsuarioLinha[];
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const usuarios = (getDb()
+    .prepare("SELECT id, nome, email, papel, base_id, ativo FROM usuarios ORDER BY nome")
+    .all() as UsuarioLinha[]).filter((usuario) => {
+    if (!q) return true;
+    return `${usuario.nome} ${usuario.email} ${usuario.papel}`.toLowerCase().includes(q);
+  });
 
   return (
     <div>
       <Aviso erro={sp.erro} ok={sp.ok} />
-      <div className="grade">
-        {usuarios.map((usuario) => (
-          <form key={usuario.id} action={salvarUsuario} className="cartao" style={{ padding: "0.9rem", display: "grid", gap: "0.55rem" }}>
-            <input type="hidden" name="id" value={usuario.id} />
-            <strong>{usuario.ativo ? "Ativo" : "Desativado"}</strong>
-            <div className="grade grade-2">
-              <label className="campo"><span>Nome</span><input name="nome" defaultValue={usuario.nome} /></label>
-              <label className="campo"><span>E-mail</span><input name="email" type="email" defaultValue={usuario.email} /></label>
-              <label className="campo"><span>WhatsApp</span><input name="whatsapp" defaultValue={usuario.whatsapp} /></label>
-              <label className="campo">
-                <span>Papel</span>
-                <select name="papel" defaultValue={usuario.papel}>
-                  <option value="vendedor">Vendas</option>
-                  <option value="admin">Administração</option>
-                </select>
-              </label>
-              <label className="campo">
-                <span>Base</span>
-                <select name="base_id" defaultValue={usuario.base_id ?? ""}>
-                  <option value="">Sem base</option>
-                  {bases.map((base) => (
-                    <option key={base.id} value={base.id}>{base.nome}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="campo"><span>Nova senha</span><input name="senha" type="password" placeholder="em branco mantém" /></label>
-            </div>
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-              <BotaoSubmit>Salvar usuário</BotaoSubmit>
-            </div>
-            {usuario.id !== eu.id ? (
-              <button className="btn btn-ghost" type="submit" formAction={alternarUsuario}>
-                {usuario.ativo ? "Desativar acesso" : "Reativar acesso"}
-              </button>
-            ) : null}
-          </form>
-        ))}
-        <form action={salvarUsuario} className="cartao" style={{ padding: "0.9rem", display: "grid", gap: "0.55rem" }}>
-          <h2 style={{ margin: 0 }}>Novo usuário</h2>
-          <input type="hidden" name="novo" value="1" />
-          <div className="grade grade-2">
-            <label className="campo"><span>Nome</span><input name="nome" required /></label>
-            <label className="campo"><span>E-mail</span><input name="email" type="email" required /></label>
-            <label className="campo"><span>WhatsApp</span><input name="whatsapp" /></label>
-            <label className="campo"><span>Senha</span><input name="senha" type="text" required minLength={6} /></label>
-            <label className="campo">
-              <span>Papel</span>
-              <select name="papel" defaultValue="vendedor">
-                <option value="vendedor">Vendas</option>
-                <option value="admin">Administração</option>
-              </select>
-            </label>
-            <label className="campo">
-              <span>Base</span>
-              <select name="base_id" defaultValue="ligados-internos">
-                {bases.map((base) => (
-                  <option key={base.id} value={base.id}>{base.nome}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <BotaoSubmit>Criar usuário</BotaoSubmit>
+      <div className="lista-intro">
+        <div>
+          <h2>Usuários</h2>
+          <p>Quem vende e quem administra.</p>
+        </div>
+      </div>
+      <div className="cartao lista-caixa">
+        <Link className="btn btn-primary" href="/configuracao/usuarios/novo">Novo usuário</Link>
+        <form className="filtro-discreto" method="get">
+          <label className="campo"><span>Buscar</span><input name="q" defaultValue={sp.q ?? ""} placeholder="Nome ou e-mail" /></label>
+          <button className="btn btn-ink" type="submit">Buscar</button>
         </form>
+        {usuarios.length === 0 ? <p className="ajuda">Nenhum usuário com esse filtro.</p> : (
+          <GradeTabela
+            colunas={[
+              { chave: "nome", nome: "Nome" },
+              { chave: "papel", nome: "Papel" },
+              { chave: "ativo", nome: "Situação" },
+              { chave: "acao", nome: "Ações", ordena: false },
+            ]}
+            linhas={usuarios.map((usuario) => ({
+              id: usuario.id,
+              ordem: { nome: usuario.nome, papel: usuario.papel, ativo: usuario.ativo ? "Ativo" : "Desativado" },
+              celulas: [
+                <span key="n">{usuario.nome}<div className="ajuda">{usuario.email}</div></span>,
+                usuario.papel === "admin" ? "Administração" : "Vendas",
+                usuario.ativo ? "Ativo" : "Desativado",
+                <Link key="e" className="acao-editar" href={`/configuracao/usuarios/${usuario.id}`}>Editar</Link>,
+              ],
+            }))}
+          />
+        )}
       </div>
     </div>
   );

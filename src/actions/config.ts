@@ -1,5 +1,6 @@
 "use server";
 
+// Formulários da configuração. Só admin chega aqui. Depois de salvar, limpo o cache do catálogo.
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { exigirAdmin, exigirUsuario } from "@/lib/auth";
@@ -10,15 +11,18 @@ import { parsePercentualBps, parseReais } from "@/lib/dinheiro";
 import { hashSenha, verificarSenha } from "@/lib/senha";
 import { ufConhecida } from "@/lib/ufs";
 
+// Volta pra mesma tela com ?erro= ou ?ok= na URL. O aviso lê isso.
 function voltar(caminho: string, tipo: "erro" | "ok", mensagem: string): never {
   const separador = caminho.includes("?") ? "&" : "?";
   redirect(`${caminho}${separador}${tipo}=${encodeURIComponent(mensagem)}`);
 }
 
+// "Sudeste" vira "sudeste". Uso como código da regional, do plano, etc.
 function slug(valor: string): string {
   return valor.trim().toLowerCase().replace(/\s+/g, "_");
 }
 
+// Cada estado só pode estar em uma regional. Se repetir, eu recuso.
 export async function salvarRegional(formData: FormData) {
   await exigirAdmin();
   const id = slug(String(formData.get("id") ?? ""));
@@ -61,6 +65,7 @@ export async function salvarRegional(formData: FormData) {
   voltar("/configuracao/regionais", "ok", "Regional salva.");
 }
 
+// Não deixo apagar regional que ainda tem tabela ou base apontando pra ela.
 export async function excluirRegional(formData: FormData) {
   await exigirAdmin();
   const id = String(formData.get("id") ?? "");
@@ -76,6 +81,7 @@ export async function excluirRegional(formData: FormData) {
   voltar("/configuracao/regionais", "ok", "Regional excluída.");
 }
 
+// Base é o grupo de vendas (ex.: Ligados internos). Ela atende uma ou mais regionais.
 export async function salvarBase(formData: FormData) {
   await exigirAdmin();
   const id = slug(String(formData.get("id") ?? ""));
@@ -118,6 +124,7 @@ export async function salvarBase(formData: FormData) {
   voltar("/configuracao/bases", "ok", "Base salva.");
 }
 
+// Não apaga base que ainda tem usuário ou negociação.
 export async function excluirBase(formData: FormData) {
   await exigirAdmin();
   const id = String(formData.get("id") ?? "");
@@ -130,6 +137,7 @@ export async function excluirBase(formData: FormData) {
   voltar("/configuracao/bases", "ok", "Base excluída.");
 }
 
+// Serviço é o item da cobertura (roubo, guincho, clube). O texto longo fica na composição do plano.
 export async function salvarServico(formData: FormData) {
   await exigirAdmin();
   const id = slug(String(formData.get("id") ?? ""));
@@ -152,6 +160,7 @@ export async function salvarServico(formData: FormData) {
   voltar("/configuracao/servicos", "ok", "Serviço salvo.");
 }
 
+// Não apaga serviço que ainda está na composição de algum plano.
 export async function excluirServico(formData: FormData) {
   await exigirAdmin();
   const id = String(formData.get("id") ?? "");
@@ -165,6 +174,7 @@ export async function excluirServico(formData: FormData) {
   voltar("/configuracao/servicos", "ok", "Serviço excluído.");
 }
 
+// Adicional soma na mensalidade. conflita_com impede marcar dois que não podem juntos.
 export async function salvarAdicional(formData: FormData) {
   await exigirAdmin();
   const id = slug(String(formData.get("id") ?? ""));
@@ -200,6 +210,7 @@ export async function salvarAdicional(formData: FormData) {
   voltar("/configuracao/adicionais", "ok", "Adicional salvo. O preço cobrado na cotação é o que está na composição do plano.");
 }
 
+// Não apaga adicional que ainda está oferecido em algum plano.
 export async function excluirAdicional(formData: FormData) {
   await exigirAdmin();
   const id = String(formData.get("id") ?? "");
@@ -212,6 +223,7 @@ export async function excluirAdicional(formData: FormData) {
   voltar("/configuracao/adicionais", "ok", "Adicional excluído.");
 }
 
+// Salva nome do plano e a composição de cada regional (serviços e adicionais).
 export async function salvarPlano(formData: FormData) {
   await exigirAdmin();
   const id = String(formData.get("id") ?? "");
@@ -221,11 +233,11 @@ export async function salvarPlano(formData: FormData) {
   const tipo = String(formData.get("tipo_veiculo") ?? "");
   const ordem = Number(String(formData.get("ordem") ?? ""));
   const regionais = formData.getAll("regional").map(String);
-  if (!nome || !descricao) voltar(`/configuracao/planos?plano=${id}&regional=${regionalAtiva}`, "erro", "Nome e descrição são obrigatórios.");
+  if (!nome || !descricao) voltar(`/configuracao/planos/${id}?regional=${regionalAtiva}`, "erro", "Nome e descrição são obrigatórios.");
   if (!["carro", "moto", "caminhao"].includes(tipo)) {
-    voltar(`/configuracao/planos?plano=${id}&regional=${regionalAtiva}`, "erro", "Tipo de veículo do plano inválido.");
+    voltar(`/configuracao/planos/${id}?regional=${regionalAtiva}`, "erro", "Tipo de veículo do plano inválido.");
   }
-  if (!Number.isInteger(ordem)) voltar(`/configuracao/planos?plano=${id}&regional=${regionalAtiva}`, "erro", "Ordem inválida.");
+  if (!Number.isInteger(ordem)) voltar(`/configuracao/planos/${id}?regional=${regionalAtiva}`, "erro", "Ordem inválida.");
 
   const catalogo = obterCatalogo();
   const plano = catalogo.planos.find((item) => item.id === id);
@@ -249,7 +261,7 @@ export async function salvarPlano(formData: FormData) {
     const preco = parseReais(String(formData.get(`preco_${adicional.id}`) ?? ""));
     if (preco == null) {
       voltar(
-        `/configuracao/planos?plano=${id}&regional=${regionalAtiva}`,
+        `/configuracao/planos/${id}?regional=${regionalAtiva}`,
         "erro",
         `Preço inválido em ${adicional.nome}.`,
       );
@@ -266,9 +278,10 @@ export async function salvarPlano(formData: FormData) {
     )
     .run(nome, descricao, tipo, ordem, JSON.stringify(regionais), JSON.stringify(composicao), id);
   invalidarCatalogo();
-  voltar(`/configuracao/planos?plano=${id}&regional=${regionalAtiva}`, "ok", "Plano salvo. Cotações já geradas não mudam.");
+  voltar(`/configuracao/planos/${id}?regional=${regionalAtiva}`, "ok", "Plano salvo. Cotações já geradas não mudam.");
 }
 
+// Cabeçalho da tabela de preço: nome, vigência e adesão padrão.
 export async function salvarTabela(formData: FormData) {
   await exigirAdmin();
   const id = String(formData.get("id") ?? "");
@@ -276,15 +289,15 @@ export async function salvarTabela(formData: FormData) {
   const vigenteDe = String(formData.get("vigente_de") ?? "");
   const vigenteAteBruto = String(formData.get("vigente_ate") ?? "").trim();
   const adesao = parseReais(String(formData.get("adesao") ?? ""));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(vigenteDe)) voltar(`/configuracao/tabelas?tabela=${id}`, "erro", "Início da vigência inválido.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(vigenteDe)) voltar(`/configuracao/tabelas/${id}`, "erro", "Início da vigência inválido.");
   if (vigenteAteBruto && !/^\d{4}-\d{2}-\d{2}$/.test(vigenteAteBruto)) {
-    voltar(`/configuracao/tabelas?tabela=${id}`, "erro", "Fim da vigência inválido.");
+    voltar(`/configuracao/tabelas/${id}`, "erro", "Fim da vigência inválido.");
   }
   if (vigenteAteBruto && vigenteAteBruto < vigenteDe) {
-    voltar(`/configuracao/tabelas?tabela=${id}`, "erro", "A vigência termina antes de começar.");
+    voltar(`/configuracao/tabelas/${id}`, "erro", "A vigência termina antes de começar.");
   }
-  if (adesao == null) voltar(`/configuracao/tabelas?tabela=${id}`, "erro", "Adesão padrão inválida.");
-  if (!nome) voltar(`/configuracao/tabelas?tabela=${id}`, "erro", "Dê um nome para a tabela.");
+  if (adesao == null) voltar(`/configuracao/tabelas/${id}`, "erro", "Adesão padrão inválida.");
+  if (!nome) voltar(`/configuracao/tabelas/${id}`, "erro", "Dê um nome para a tabela.");
 
   const catalogo = obterCatalogo();
   const tabela = catalogo.tabelas.find((item) => item.id === id);
@@ -295,7 +308,7 @@ export async function salvarTabela(formData: FormData) {
     const texto = String(formData.get(`teto_${categoria.id}`) ?? "").trim();
     if (!texto) continue;
     const valor = parseReais(texto);
-    if (valor == null) voltar(`/configuracao/tabelas?tabela=${id}`, "erro", `Teto inválido em ${categoria.nome}.`);
+    if (valor == null) voltar(`/configuracao/tabelas/${id}`, "erro", `Teto inválido em ${categoria.nome}.`);
     teto[categoria.id] = valor;
   }
 
@@ -305,16 +318,17 @@ export async function salvarTabela(formData: FormData) {
     )
     .run(nome, vigenteDe, vigenteAteBruto || null, adesao, JSON.stringify(teto), id);
   invalidarCatalogo();
-  voltar(`/configuracao/tabelas?tabela=${id}`, "ok", "Vigência e tetos salvos.");
+  voltar(`/configuracao/tabelas/${id}`, "ok", "Vigência e tetos salvos.");
 }
 
+// Faixas de FIPE com a mensalidade de cada plano, participação e se cobra rastreador.
 export async function salvarFaixas(formData: FormData) {
   await exigirAdmin();
   const id = String(formData.get("tabela_id") ?? "");
   const categoria = String(formData.get("categoria") ?? "");
   const comando = String(formData.get("comando") ?? "salvar");
   const quantidade = Number(String(formData.get("quantidade") ?? "0"));
-  const caminho = `/configuracao/tabelas?tabela=${id}&categoria=${categoria}`;
+  const caminho = `/configuracao/tabelas/${id}/faixas?categoria=${categoria}`;
   const catalogo = obterCatalogo();
   const tabela = catalogo.tabelas.find((item) => item.id === id);
   if (!tabela) voltar("/configuracao/tabelas", "erro", "Tabela não encontrada.");
@@ -390,6 +404,7 @@ export async function salvarFaixas(formData: FormData) {
   voltar(caminho, "ok", mensagem);
 }
 
+// Tabela nova começa sem faixa. A faixa é cadastrada na tela seguinte.
 export async function criarTabela(formData: FormData) {
   await exigirAdmin();
   const id = slug(String(formData.get("id") ?? ""));
@@ -423,26 +438,30 @@ export async function criarTabela(formData: FormData) {
     JSON.stringify(origem.faixas),
   );
   invalidarCatalogo();
-  voltar(`/configuracao/tabelas?tabela=${id}`, "ok", "Tabela criada a partir da origem. Ajuste a vigência para ela não disputar com a atual.");
+  voltar(`/configuracao/tabelas/${id}`, "ok", "Tabela criada a partir da origem. Ajuste a vigência para ela não disputar com a atual.");
 }
 
+// Apaga a tabela. Cotações já geradas não mudam, porque o preço ficou no snapshot.
 export async function excluirTabela(formData: FormData) {
   await exigirAdmin();
   const id = String(formData.get("id") ?? "");
   if (formData.get("confirmo") !== "1") {
-    voltar(`/configuracao/tabelas?tabela=${id}`, "erro", "Marque a confirmação para excluir a tabela.");
+    voltar(`/configuracao/tabelas/${id}`, "erro", "Marque a confirmação para excluir a tabela.");
   }
   getDb().prepare("DELETE FROM tabelas WHERE id = ?").run(id);
   invalidarCatalogo();
   voltar("/configuracao/tabelas", "ok", "Tabela excluída. Cotações já geradas continuam iguais.");
 }
 
+// Volta o catálogo inteiro pro dados.json. Útil se alguém editou e quebrou a conferência.
 export async function restaurarTabelas() {
   await exigirAdmin();
   restaurarPacoteOriginal();
   voltar("/conferencia", "ok", "Tabelas originais restauradas. As negociações foram mantidas.");
 }
 
+// Cria ou edita usuário. Senha curta é recusada antes de gravar o nome.
+// Senha em branco na edição deixa a senha antiga.
 export async function salvarUsuario(formData: FormData) {
   await exigirAdmin();
   const id = String(formData.get("id") ?? "");
@@ -472,6 +491,7 @@ export async function salvarUsuario(formData: FormData) {
   } else {
     const atual = db.prepare("SELECT papel FROM usuarios WHERE id = ?").get(id) as { papel: string } | undefined;
     if (!atual) voltar("/configuracao/usuarios", "erro", "Usuário não encontrado.");
+    if (senha && senha.length < 6) voltar(`/configuracao/usuarios/${id}`, "erro", "A nova senha precisa ter ao menos 6 caracteres.");
     if (atual.papel === "admin" && papel !== "admin") {
       const admins = db.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE papel = 'admin' AND ativo = 1").get() as { n: number };
       if (admins.n <= 1) voltar("/configuracao/usuarios", "erro", "Precisa restar ao menos um administrador ativo.");
@@ -489,13 +509,13 @@ export async function salvarUsuario(formData: FormData) {
       voltar("/configuracao/usuarios", "erro", "Já existe um usuário com esse e-mail.");
     }
     if (senha) {
-      if (senha.length < 6) voltar("/configuracao/usuarios", "erro", "A nova senha precisa ter ao menos 6 caracteres.");
       db.prepare("UPDATE usuarios SET senha_hash = ? WHERE id = ?").run(hashSenha(senha), id);
     }
   }
   voltar("/configuracao/usuarios", "ok", novo ? "Usuário criado." : "Usuário atualizado.");
 }
 
+// Liga ou desliga o usuário. Desligado não consegue entrar.
 export async function alternarUsuario(formData: FormData) {
   const admin = await exigirAdmin();
   const id = String(formData.get("id") ?? "");
@@ -512,6 +532,7 @@ export async function alternarUsuario(formData: FormData) {
   voltar("/configuracao/usuarios", "ok", row.ativo === 1 ? "Acesso desativado." : "Acesso reativado.");
 }
 
+// A pessoa logada atualiza nome e WhatsApp. E-mail e papel não mudam aqui.
 export async function salvarConta(formData: FormData) {
   const usuario = await exigirUsuario();
   const nome = String(formData.get("nome") ?? "").trim();
@@ -522,13 +543,16 @@ export async function salvarConta(formData: FormData) {
   voltar("/conta", "ok", "Seus dados da proposta foram atualizados.");
 }
 
+// Troca a senha de quem está logado. Pede a senha atual antes.
 export async function trocarSenha(formData: FormData) {
   const usuario = await exigirUsuario();
   const atual = String(formData.get("atual") ?? "");
   const nova = String(formData.get("nova") ?? "");
-  if (nova.length < 6) voltar("/conta", "erro", "A nova senha precisa ter ao menos 6 caracteres.");
+  const confirmacao = String(formData.get("confirmacao") ?? "");
+  if (nova.length < 6) voltar("/conta/senha", "erro", "A nova senha precisa ter ao menos 6 caracteres.");
+  if (nova !== confirmacao) voltar("/conta/senha", "erro", "A confirmação não é igual à nova senha.");
   const row = getDb().prepare("SELECT senha_hash FROM usuarios WHERE id = ?").get(usuario.id) as { senha_hash: string };
-  if (!verificarSenha(atual, row.senha_hash)) voltar("/conta", "erro", "A senha atual não confere.");
+  if (!verificarSenha(atual, row.senha_hash)) voltar("/conta/senha", "erro", "A senha atual não confere.");
   getDb().prepare("UPDATE usuarios SET senha_hash = ? WHERE id = ?").run(hashSenha(nova), usuario.id);
-  voltar("/conta", "ok", "Senha alterada.");
+  voltar("/conta/senha", "ok", "Senha alterada.");
 }

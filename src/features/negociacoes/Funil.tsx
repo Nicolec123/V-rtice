@@ -1,0 +1,88 @@
+import Link from "next/link";
+import { Aviso } from "@/components/Aviso";
+import { QuadroFunil } from "@/features/negociacoes/QuadroFunil";
+import { TituloPagina } from "@/shared/ui/TituloPagina";
+import { formatarData } from "@/lib/datas";
+import { getDb } from "@/lib/db";
+import { ETAPAS } from "@/lib/etapas";
+import { diaSp } from "@/lib/hoje";
+
+/** O que cada card do funil precisa mostrar. A query fica nesta feature, não na rota. */
+type Card = {
+  id: string;
+  numero: number;
+  cliente_nome: string;
+  marca: string;
+  modelo: string;
+  uf: string;
+  placa: string;
+  valor_fipe_centavos: number;
+  etapa: string;
+  vendedor_nome: string;
+  atualizada_em: string;
+};
+
+function dataValida(valor: string | undefined): string {
+  return valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : "";
+}
+
+export async function Funil({ searchParams }: { searchParams: Promise<{ q?: string; erro?: string; ok?: string; etapa?: string; visao?: string; de?: string; ate?: string }> }) {
+  const sp = await searchParams;
+  const termo = (sp.q ?? "").trim().toLowerCase();
+  const de = dataValida(sp.de);
+  const ate = dataValida(sp.ate);
+  const linhas = getDb()
+    .prepare(
+      `SELECT n.id, n.numero, n.cliente_nome, n.marca, n.modelo, n.uf, n.placa, n.valor_fipe_centavos, n.etapa, n.atualizada_em, u.nome AS vendedor_nome
+       FROM negociacoes n JOIN usuarios u ON u.id = n.vendedor_id
+       ORDER BY n.atualizada_em DESC`,
+    )
+    .all() as Card[];
+  // A busca é explícita: só filtra quando a pessoa envia o formulário.
+  const abertas = new Set(["novo_lead", "cotacao", "em_negociacao"]);
+  const filtradas = linhas.filter((item) => {
+    const dia = diaSp(item.atualizada_em);
+    if (de && dia < de) return false;
+    if (ate && dia > ate) return false;
+    if (termo && !`${item.cliente_nome} ${item.marca} ${item.modelo} ${item.placa} ${item.uf}`.toLowerCase().includes(termo)) return false;
+    if (sp.visao === "abertas") return abertas.has(item.etapa);
+    if (sp.etapa) return item.etapa === sp.etapa;
+    return true;
+  });
+  const etapasVisiveis = ETAPAS;
+
+  return (
+    <div className="funil-pagina">
+      <TituloPagina
+        olho="Negociações"
+        titulo="Funil"
+        subtitulo="Clique no card para abrir a negociação."
+        acao={
+          <Link className="btn btn-primary" href="/negociacoes/nova">
+            Nova negociação
+          </Link>
+        }
+      />
+      <Aviso erro={sp.erro} ok={sp.ok} />
+      <div className="funil-quadro">
+        <form action="/negociacoes" className="filtro-discreto">
+          {de ? <input type="hidden" name="de" value={de} /> : null}
+          {ate ? <input type="hidden" name="ate" value={ate} /> : null}
+          {sp.visao ? <input type="hidden" name="visao" value={sp.visao} /> : null}
+          {sp.etapa ? <input type="hidden" name="etapa" value={sp.etapa} /> : null}
+          <label className="campo">
+            <span>Buscar</span>
+            <input name="q" defaultValue={sp.q ?? ""} placeholder="Cliente, placa ou modelo" />
+          </label>
+          <button className="btn btn-ink" type="submit">
+            Buscar
+          </button>
+        </form>
+        {de || ate ? (
+          <p className="ajuda funil-periodo">Período do início: {de ? formatarData(de) : "…"} até {ate ? formatarData(ate) : "…"}. <Link href="/negociacoes">Ver o funil inteiro</Link></p>
+        ) : null}
+        <QuadroFunil cards={filtradas} etapas={etapasVisiveis.map((etapa) => ({ id: etapa.id, nome: etapa.nome, pista: etapa.pista }))} />
+      </div>
+    </div>
+  );
+}

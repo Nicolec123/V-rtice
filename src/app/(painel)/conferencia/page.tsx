@@ -1,4 +1,7 @@
+// Roda os casos oficiais e compara com o motor. Se um centavo divergir, aparece aqui. Só admin.
 import { restaurarTabelas } from "@/actions/config";
+import { GradeTabela } from "@/shared/ui/GradeTabela";
+import { TituloPagina } from "@/shared/ui/TituloPagina";
 import { Aviso } from "@/components/Aviso";
 import { BotaoSubmit } from "@/components/BotaoSubmit";
 import { exigirAdmin } from "@/lib/auth";
@@ -29,6 +32,7 @@ export default async function Conferencia({ searchParams }: { searchParams: Prom
   const pacote = lerPacote();
   const catalogo = obterCatalogo();
   const casos = pacote.casos_de_conferencia.casos as Caso[];
+  // Coto de novo e comparo com o esperado do dados.json. igual() olha os centavos.
   const resultados = casos.map((caso) => {
     const obtido = paraConferencia(cotar(catalogo, caso.entrada));
     return { caso, ok: igual(caso.esperado, obtido), obtido };
@@ -37,34 +41,34 @@ export default async function Conferencia({ searchParams }: { searchParams: Prom
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Conferência</h1>
-      <p style={{ color: "var(--color-ink-soft)" }}>
-        Os 10 casos oficiais rodando na tabela que está no banco agora. {passou} de {resultados.length} batem ao centavo.
-      </p>
+      <TituloPagina
+        olho="Administração"
+        titulo="Conferência"
+        subtitulo={`Os 10 casos oficiais rodando na tabela que está no banco agora. ${passou} de ${resultados.length} batem ao centavo.`}
+      />
       <Aviso erro={sp.erro} ok={sp.ok} />
       <div className="cartao" style={{ overflow: "auto" }}>
-        <table className="tabela-dados">
-          <thead>
-            <tr>
-              <th>Caso</th>
-              <th>Situação</th>
-              <th>O que o caso pede</th>
-            </tr>
-          </thead>
-          <tbody>
-            {resultados.map((item) => (
-              <tr key={item.caso.id}>
-                <td>{item.caso.id}</td>
-                <td>{item.ok ? "Bate" : "Diferente"}</td>
-                <td>{item.caso.titulo}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <GradeTabela
+          colunas={[
+            { chave: "caso", nome: "Caso" },
+            { chave: "situacao", nome: "Situação" },
+            { chave: "titulo", nome: "O que o caso pede" },
+          ]}
+          linhas={resultados.map((item) => ({
+            id: item.caso.id,
+            ordem: { caso: item.caso.id, situacao: item.ok ? "Bate" : "Diferente", titulo: item.caso.titulo },
+            celulas: [item.caso.id, item.ok ? "Bate" : "Diferente", item.caso.titulo],
+          }))}
+        />
       </div>
       <form action={restaurarTabelas} style={{ marginTop: "1rem" }}>
-        <BotaoSubmit variante="ink">Restaurar tabelas originais</BotaoSubmit>
-        <p className="ajuda">Devolve regionais, bases, planos, preços e listas do pacote. Negociações e usuários ficam.</p>
+        <BotaoSubmit
+          variante="ink"
+          pergunta="Restaurar as tabelas originais?"
+          nota="Devolve regionais, bases, planos, preços e listas do pacote. Negociações e usuários ficam."
+        >
+          Restaurar tabelas originais
+        </BotaoSubmit>
       </form>
     </div>
   );

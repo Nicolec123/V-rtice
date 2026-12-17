@@ -1,4 +1,6 @@
+// Guia de como cotar. O botão de começar uma negociação fica no topo, do lado do título.
 import Link from "next/link";
+import { TituloPagina } from "@/shared/ui/TituloPagina";
 
 const PASSOS = [
   { titulo: "Abra uma negociação", texto: "Nome, celular, e-mail, placa e o estado onde o carro circula. A regional sai desse estado." },
@@ -12,10 +14,12 @@ const PASSOS = [
 export default function ComoCotar() {
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Como cotar</h1>
-      <p style={{ maxWidth: "40rem", color: "var(--color-ink-soft)" }}>
-        A mesa foi pensada para quem está no telefone: primeiro o cliente, depois o preço, por último o link.
-      </p>
+      <TituloPagina
+        olho="Guia"
+        titulo="Como cotar"
+        subtitulo="A mesa foi pensada para quem está no telefone: primeiro o cliente, depois o preço, por último o link."
+        acao={<Link className="btn btn-primary" href="/negociacoes/nova">Começar uma negociação</Link>}
+      />
       <ol className="grade" style={{ padding: 0, listStyle: "none", counterReset: "passo" }}>
         {PASSOS.map((passo, indice) => (
           <li key={passo.titulo} className="cartao" style={{ padding: "0.9rem 1rem" }}>
@@ -25,7 +29,6 @@ export default function ComoCotar() {
           </li>
         ))}
       </ol>
-      <Link className="btn btn-primary" href="/negociacoes/nova">Começar uma negociação</Link>
     </div>
   );
 }

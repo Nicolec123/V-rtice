@@ -1,3 +1,5 @@
+// Login por cookie. A senha não fica no cookie, só um token da sessão.
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
@@ -14,7 +16,7 @@ export type Usuario = {
 };
 
 const COOKIE = "vertice_session";
-const DIAS = 12;
+const DIAS = 12; // a pessoa continua logada por 12 dias
 
 type LinhaUsuario = {
   id: string;
@@ -27,6 +29,7 @@ type LinhaUsuario = {
   senha_hash?: string;
 };
 
+// O banco guarda ativo como 0 ou 1. Aqui eu viro isso em true/false pra tela.
 function mapear(row: LinhaUsuario): Usuario {
   return {
     id: row.id,
@@ -39,6 +42,7 @@ function mapear(row: LinhaUsuario): Usuario {
   };
 }
 
+// Confere e-mail e senha. Se bater, grava a sessão e devolve o usuário.
 export async function entrar(email: string, senha: string): Promise<Usuario | null> {
   const db = getDb();
   const row = db
@@ -46,7 +50,8 @@ export async function entrar(email: string, senha: string): Promise<Usuario | nu
       `SELECT id, nome, email, papel, whatsapp, base_id, ativo, senha_hash
        FROM usuarios WHERE email = ?`,
     )
-    .get(email.trim()) as (LinhaUsuario & { senha_hash: string }) | undefined;
+    .get(email.trim().toLowerCase()) as (LinhaUsuario & { senha_hash: string }) | undefined;
+  // usuário desligado não entra, mesmo com a senha certa
   if (!row || row.ativo !== 1) return null;
   if (!verificarSenha(senha, row.senha_hash)) return null;
 
@@ -54,6 +59,7 @@ export async function entrar(email: string, senha: string): Promise<Usuario | nu
   const expira = Date.now() + DIAS * 24 * 60 * 60 * 1000;
   db.prepare("INSERT INTO sessoes (token, usuario_id, expira_em) VALUES (?, ?, ?)").run(token, row.id, expira);
   const jar = await cookies();
+  // httpOnly: o JavaScript da página não consegue ler o cookie
   jar.set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -64,6 +70,7 @@ export async function entrar(email: string, senha: string): Promise<Usuario | nu
   return mapear(row);
 }
 
+// Apaga a sessão no banco e o cookie no navegador.
 export async function sair() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
@@ -71,6 +78,7 @@ export async function sair() {
   jar.delete(COOKIE);
 }
 
+// Quem está logado agora. Se o token venceu ou o usuário foi desligado, devolve null.
 export async function usuarioAtual(): Promise<Usuario | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
@@ -90,12 +98,15 @@ export async function usuarioAtual(): Promise<Usuario | null> {
   return mapear(row);
 }
 
-export async function exigirUsuario(): Promise<Usuario> {
+// Usado nas páginas do painel. Sem login, manda pra /login.
+// O cache do React evita consultar o banco várias vezes no mesmo carregamento.
+export const exigirUsuario = cache(async function exigirUsuario(): Promise<Usuario> {
   const usuario = await usuarioAtual();
   if (!usuario) redirect("/login");
   return usuario;
-}
+});
 
+// Igual ao exigirUsuario, mas vendedor não passa. Volta pro início com aviso.
 export async function exigirAdmin(): Promise<Usuario> {
   const usuario = await exigirUsuario();
   if (usuario.papel !== "admin") redirect("/?aviso=sem-permissao");

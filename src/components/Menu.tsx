@@ -2,54 +2,54 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { acaoSair } from "@/actions/auth";
+import { BookOpen, ClipboardCheck, FileText, House, Kanban, LogOut, Plus, Settings, User } from "lucide-react";
+import { moduloAtivo, modulosDe } from "@/app/modulos";
 import { Marca } from "@/components/Marca";
+import { LinkMenu } from "@/shared/ui/LinkMenu";
 
-const LINKS = [
-  { href: "/", nome: "Início" },
-  { href: "/negociacoes", nome: "Funil" },
-  { href: "/negociacoes/nova", nome: "Nova negociação" },
-  { href: "/cotacoes", nome: "Cotações" },
-  { href: "/como-cotar", nome: "Como cotar" },
-];
+const ICONES: Record<string, typeof House> = {
+  "/": House,
+  "/negociacoes": Kanban,
+  "/negociacoes/nova": Plus,
+  "/cotacoes": FileText,
+  "/como-cotar": BookOpen,
+  "/conta": User,
+  "/configuracao": Settings,
+  "/conferencia": ClipboardCheck,
+};
 
+/**
+ * Casca do painel: marca, módulos do registro e sair.
+ * Não decide preço nem etapa. Só mostra o que a pessoa pode abrir.
+ */
 export function Menu({ nome, papel }: { nome: string; papel: "admin" | "vendedor" }) {
   const caminho = usePathname();
-  const itens = papel === "admin" ? [...LINKS, { href: "/configuracao", nome: "Configuração" }, { href: "/conferencia", nome: "Conferência" }] : LINKS;
+  const itens = modulosDe(papel);
 
   return (
     <aside className="lado">
-      <Link href="/">
+      <Link href="/" prefetch>
         <Marca clara />
       </Link>
       <nav>
         {itens.map((item) => {
-          const ligado =
-            item.href === "/"
-              ? caminho === "/"
-              : item.href === "/negociacoes"
-                ? caminho === "/negociacoes" || /^\/negociacoes\/(?!nova$).+/.test(caminho)
-                : caminho === item.href || caminho.startsWith(`${item.href}/`);
+          const Icone = ICONES[item.href] ?? House;
           return (
-            <Link key={item.href} href={item.href} className={ligado ? "ativo" : ""}>
+            <LinkMenu key={item.href} href={item.href} className={moduloAtivo(item.href, caminho) ? "ativo" : ""}>
+              <Icone className="icone-menu" size={18} aria-hidden />
               {item.nome}
-            </Link>
+            </LinkMenu>
           );
         })}
-        <Link href="/conta" className={caminho === "/conta" ? "ativo" : ""}>
-          Minha conta
-        </Link>
       </nav>
       <div className="sair">
-        <p style={{ margin: "1rem 0 0.4rem", color: "#d9cbb8", fontSize: "0.85rem" }}>
+        <p className="quem">
           {nome}
-          <br />
-          <span style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: "0.68rem" }}>
-            {papel === "admin" ? "Administração" : "Vendas"}
-          </span>
+          <span>{papel === "admin" ? "Administração" : "Vendas"}</span>
         </p>
-        <form action={acaoSair}>
+        <form action="/sair" method="post">
           <button className="linkish" type="submit">
+            <LogOut className="icone-menu" size={16} aria-hidden />
             Sair
           </button>
         </form>

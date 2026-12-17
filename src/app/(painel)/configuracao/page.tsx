@@ -1,3 +1,4 @@
+// Índice da configuração, com atalho pra cada cadastro.
 import Link from "next/link";
 import { obterCatalogo } from "@/lib/catalogo";
 

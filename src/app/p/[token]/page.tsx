@@ -1,5 +1,8 @@
+// Proposta que o cliente abre sem login. O link é o token.
+// Mostro todos os planos que entraram na cotação. O escolhido ganha a marca "Escolhido".
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Car, Check, Motorbike, Shield, Truck, User, Wrench } from "lucide-react";
 import { BotaoImprimir } from "@/components/BotaoImprimir";
 import { Marca } from "@/components/Marca";
 import type { Resultado } from "@/lib/cotacao/tipos";
@@ -49,10 +52,14 @@ export default async function Proposta({ params }: { params: Promise<{ token: st
 
   return (
     <main className="proposta">
-      <div className="no-print" style={{ display: "flex", justifyContent: "space-between", gap: "0.6rem", marginBottom: "0.8rem" }}>
+      <div className="proposta-topo no-print">
+        <span />
         <Marca />
         <BotaoImprimir />
       </div>
+      <p className="instrucao-folha no-print">
+        Retrato da cotação. Se a tabela mudar depois, estes números continuam os mesmos. Esta frase fica fora da folha e não entra na impressão.
+      </p>
       <article className="folha">
         <header style={{ display: "flex", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap", borderBottom: "1px solid var(--color-line)", paddingBottom: "0.9rem" }}>
           <div>
@@ -62,27 +69,30 @@ export default async function Proposta({ params }: { params: Promise<{ token: st
               {valida ? <>Válida até {formatarData(valida)}.</> : "Sem validade."} Emitida em {formatarDataHora(proposta.gerada_em)}.
             </p>
           </div>
-          <p className="ajuda" style={{ margin: 0, maxWidth: "16rem" }}>
-            Retrato da cotação. Se a tabela mudar depois, estes números continuam os mesmos.
-          </p>
         </header>
 
         <section className="grade grade-2" style={{ marginTop: "1rem" }}>
-          <div>
-            <p className="ajuda" style={{ margin: 0 }}>Cliente</p>
-            <strong>{proposta.cliente.nome}</strong>
-            <div>{formatarCelular(proposta.cliente.celular)}</div>
-            <div>{proposta.cliente.email}</div>
+          <div className="bloco-icone">
+            <User className="dado-icone" size={22} aria-hidden />
+            <div>
+              <p className="rotulo-valor">Cliente</p>
+              <strong className="valor-nome">{proposta.cliente.nome}</strong>
+              <div>{formatarCelular(proposta.cliente.celular)}</div>
+              <div>{proposta.cliente.email}</div>
+            </div>
           </div>
-          <div>
-            <p className="ajuda" style={{ margin: 0 }}>Veículo</p>
-            <strong>
-              {proposta.veiculo.marca} {proposta.veiculo.modelo}
-            </strong>
+          <div className="bloco-icone">
+            <IconeVeiculo tipo={proposta.veiculo.tipo} />
+            <div>
+              <p className="rotulo-valor">Veículo</p>
+              <strong className="valor-nome">
+                {proposta.veiculo.marca} {proposta.veiculo.modelo}
+              </strong>
             <div>
               {proposta.veiculo.ano_modelo} · {proposta.veiculo.placa}
             </div>
             <div>Circula em {proposta.veiculo.uf_nome}</div>
+            </div>
           </div>
         </section>
 
@@ -120,78 +130,131 @@ export default async function Proposta({ params }: { params: Promise<{ token: st
           <p className="aviso" style={{ background: "var(--color-warn)" }}>Esta faixa exige rastreador. A instalação é combinada à parte, sem preço nesta proposta.</p>
         ) : null}
 
+        {/* Carro nacional mostra os dois. Importado e moto só têm um plano na tabela. */}
         {resultado.status === "ok" ? (
-          <section className="grade grade-2" style={{ marginTop: "1rem" }}>
+          <section className="planos-proposta">
             {resultado.planos.map((plano) => (
-              <article key={plano.id} className={`plano ${plano.selecionado ? "escolhido" : ""}`}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.4rem" }}>
-                  <div>
-                    <h2 style={{ margin: 0 }}>{plano.nome}</h2>
-                    <p className="ajuda" style={{ margin: "0.2rem 0 0" }}>{plano.descricao}</p>
-                  </div>
-                  {plano.selecionado ? <span className="selo">Escolhido</span> : null}
-                </div>
-                <div>
-                  <div className="preco">{formatarReais(plano.mensalidade_final_centavos)}</div>
-                  <div className="ajuda">por mês</div>
-                </div>
-                <p style={{ margin: 0 }}>Adesão {formatarReais(plano.adesao_final_centavos)}</p>
-                {plano.adicionais.some((item) => item.marcado) ? (
-                  <ul style={{ margin: 0, paddingLeft: "1.1rem" }}>
-                    {plano.adicionais
-                      .filter((item) => item.marcado)
-                      .map((item) => (
-                        <li key={item.id}>
-                          {item.nome}
-                          {item.preco_centavos ? ` · ${formatarReais(item.preco_centavos)}` : ""}
-                        </li>
-                      ))}
-                  </ul>
-                ) : null}
-                <ul style={{ margin: 0, paddingLeft: "1.1rem" }}>
-                  {plano.servicos.slice(0, 6).map((servico) => (
-                    <li key={servico.texto}>{servico.texto}</li>
-                  ))}
-                </ul>
-                {plano.servicos.length > 6 ? (
-                  <details>
-                    <summary>E mais {plano.servicos.length - 6} serviços</summary>
-                    <ul style={{ margin: "0.4rem 0 0", paddingLeft: "1.1rem" }}>
-                      {plano.servicos.slice(6).map((servico) => (
-                        <li key={servico.texto}>{servico.texto}</li>
-                      ))}
-                    </ul>
-                  </details>
-                ) : null}
-              </article>
+              <PlanoDocumento key={plano.id} plano={plano} escolhido={plano.selecionado} />
             ))}
           </section>
         ) : null}
 
-        <footer style={{ marginTop: "1.2rem", borderTop: "1px solid var(--color-line)", paddingTop: "0.9rem", display: "flex", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
-          <div>
-            <p className="ajuda" style={{ margin: 0 }}>Fale com quem cotou</p>
-            <strong>{proposta.vendedor.nome}</strong>
-            <div>{proposta.vendedor.base_nome}</div>
-            <div>{formatarCelular(proposta.vendedor.whatsapp)}</div>
+        <footer className="proposta-rodape">
+          <div className="proposta-contato">
+            <div>
+              <p className="ajuda" style={{ margin: 0 }}>Quem cotou</p>
+              <strong>{proposta.vendedor.nome}</strong>
+              <div>{proposta.vendedor.base_nome}</div>
+              <div>{formatarCelular(proposta.vendedor.whatsapp)}</div>
+            </div>
+            <a className="btn btn-whatsapp no-print" href={linkWhatsapp(proposta.vendedor.whatsapp, textoWhats)}>
+              WhatsApp do vendedor
+            </a>
           </div>
-          <a className="btn btn-primary no-print" href={linkWhatsapp(proposta.vendedor.whatsapp, textoWhats)}>
-            WhatsApp do vendedor
-          </a>
+          <p className="ajuda" style={{ margin: 0 }}>
+            Negociação NEG-{proposta.numero_negociacao}. A proteção veicular não é seguro: a cobertura depende da adesão e da aceitação da associação.
+          </p>
         </footer>
-        <p className="ajuda">
-          Negociação NEG-{proposta.numero_negociacao}. A proteção veicular não é seguro: a cobertura depende da adesão e da aceitação da associação.
-        </p>
       </article>
     </main>
   );
 }
 
+function IconeVeiculo({ tipo }: { tipo: string }) {
+  const Icone = tipo === "moto" ? Motorbike : tipo === "caminhao" ? Truck : Car;
+  return <Icone className="dado-icone" size={22} aria-hidden />;
+}
+
+// Separo a lista em Cobertura, Assistência e Clube pelo texto do serviço.
+function setorDe(texto: string) {
+  const t = texto.toLowerCase();
+  if (/guincho|borracheiro|chaveiro|pane |hospedagem|transporte|assistência 24h em caso/.test(t)) return "Assistência";
+  if (t.includes("clube")) return "Clube";
+  return "Cobertura";
+}
+
+function PlanoDocumento({
+  plano,
+  escolhido,
+}: {
+  plano: Extract<Resultado, { status: "ok" }>["planos"][number];
+  escolhido: boolean;
+}) {
+  const grupos = ["Cobertura", "Assistência", "Clube"]
+    .map((nome) => ({ nome, itens: plano.servicos.filter((servico) => setorDe(servico.texto) === nome) }))
+    .filter((grupo) => grupo.itens.length > 0);
+
+  return (
+    <article className={`plano ${escolhido ? "escolhido" : ""}`}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "0.6rem" }}>
+        <div>
+          <h2 style={{ margin: 0 }}>{plano.nome}</h2>
+          <p className="ajuda" style={{ margin: "0.35rem 0 0" }}>{plano.descricao}</p>
+        </div>
+        {escolhido ? <span className="selo">Escolhido</span> : null}
+      </div>
+      <div className="preco-bloco">
+        <p className="rotulo-valor">Mensalidade</p>
+        <div className="preco">{formatarReais(plano.mensalidade_final_centavos)}</div>
+        <div className="preco-nota">por mês</div>
+      </div>
+      <p className="adesao-linha">Adesão, uma vez <strong>{formatarReais(plano.adesao_final_centavos)}</strong></p>
+      {plano.adicionais.some((item) => item.marcado) ? (
+        <div className="setor-servico">
+          <h3>Adicionais desta proposta</h3>
+          <ul className="lista-check">
+            {plano.adicionais.filter((item) => item.marcado).map((item) => (
+              <li key={item.id} className="item-check"><Check size={15} aria-hidden /><span>{item.nome}{item.preco_centavos ? ` · ${formatarReais(item.preco_centavos)}` : ""}</span></li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div className="no-print">
+        {grupos.map((grupo) => (
+          <div key={grupo.nome} className="setor-servico">
+            <h3 className="setor-titulo">
+              {grupo.nome === "Assistência" ? <Wrench size={16} aria-hidden /> : grupo.nome === "Clube" ? <User size={16} aria-hidden /> : <Shield size={16} aria-hidden />}
+              {grupo.nome}
+            </h3>
+            <ul className="lista-check">
+              {grupo.itens.slice(0, 4).map((servico) => (
+                <li key={servico.texto} className="item-check"><Check size={15} aria-hidden /><span>{servico.texto}</span></li>
+              ))}
+            </ul>
+            {grupo.itens.length > 4 ? (
+              <details className="saiba">
+                <summary>Saiba mais</summary>
+                <ul className="lista-check">
+                  {grupo.itens.slice(4).map((servico) => (
+                    <li key={servico.texto} className="item-check"><Check size={15} aria-hidden /><span>{servico.texto}</span></li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <div className="so-impressao" aria-hidden="true">
+        {grupos.map((grupo) => (
+          <div key={grupo.nome} className="setor-servico">
+            <h3>{grupo.nome}</h3>
+            <ul className="lista-check">
+              {grupo.itens.map((servico) => (
+                <li key={servico.texto} className="item-check"><Check size={15} aria-hidden /><span>{servico.texto}</span></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
+
 function Dado({ rotulo, valor, nota }: { rotulo: string; valor: string; nota?: string }) {
   return (
-    <div className="cartao" style={{ padding: "0.75rem", background: "var(--color-paper)" }}>
-      <p className="ajuda" style={{ margin: 0 }}>{rotulo}</p>
-      <strong>{valor}</strong>
+    <div className="dado-valor">
+      <p className="rotulo-valor">{rotulo}</p>
+      <strong className="valor-grande">{valor}</strong>
       {nota ? <div className="ajuda">{nota}</div> : null}
     </div>
   );

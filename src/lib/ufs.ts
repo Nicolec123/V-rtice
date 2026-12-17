@@ -1,3 +1,4 @@
+// Lista fixa dos estados. A regional guarda só a sigla, o nome eu busco aqui.
 export const UFS: { sigla: string; nome: string }[] = [
   { sigla: "AC", nome: "Acre" },
   { sigla: "AL", nome: "Alagoas" },

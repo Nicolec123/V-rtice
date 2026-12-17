@@ -1,7 +1,9 @@
+// Uma negociação aberta: funil, a mesa de cotação e as propostas já congeladas.
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { marcarEnviada, moverEtapa } from "@/actions/negociacoes";
+import { moverEtapa } from "@/actions/negociacoes";
 import { Aviso } from "@/components/Aviso";
+import { BotaoSubmit } from "@/components/BotaoSubmit";
 import { MesaCotacao } from "@/components/MesaCotacao";
 import { exigirUsuario } from "@/lib/auth";
 import { obterCatalogo } from "@/lib/catalogo";
@@ -10,6 +12,8 @@ import { formatarDataHora } from "@/lib/datas";
 import { formatarReais } from "@/lib/dinheiro";
 import { getDb, hojeSp } from "@/lib/db";
 import { ETAPAS, nomeEtapa } from "@/lib/etapas";
+import { MarcarPerdida } from "@/features/negociacoes/MarcarPerdida";
+import { Voltar } from "@/shared/ui/Voltar";
 import type { Ajuste } from "@/lib/negociacao";
 
 type Negociacao = {
@@ -59,50 +63,38 @@ export default async function NegociacaoPage({
 
   return (
     <div>
-      <p className="ajuda" style={{ margin: 0 }}>NEG-{String(row.numero).padStart(4, "0")}</p>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap", alignItems: "end" }}>
-        <h1 style={{ margin: "0.15rem 0" }}>{row.cliente_nome}</h1>
-        <span className="selo">{nomeEtapa(row.etapa)}</span>
-      </div>
+      <header className="titulo-pagina">
+        <div className="titulo-linha">
+          <div>
+            <p className="olho">NEG-{String(row.numero).padStart(4, "0")}</p>
+            <h1>{row.cliente_nome}</h1>
+          </div>
+          <span className="selo">{nomeEtapa(row.etapa)}</span>
+        </div>
+        <Voltar />
+      </header>
       <Aviso erro={sp.erro} ok={sp.ok} />
       {row.motivo_perda ? <p className="aviso aviso-erro">Perdida: {row.motivo_perda}</p> : null}
-      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.4rem 0 1rem" }}>
-        <form action={moverEtapa} style={{ display: "flex", gap: "0.4rem", alignItems: "end" }}>
-          <input type="hidden" name="id" value={row.id} />
-          <input type="hidden" name="volta" value={`/negociacoes/${row.id}`} />
-          <label className="campo">
-            <span>Mover no funil</span>
-            <select name="etapa" defaultValue={row.etapa}>
-              {ETAPAS.filter((etapa) => etapa.id !== "perdida").map((etapa) => (
-                <option key={etapa.id} value={etapa.id}>
+      <div className="cartao barra-neg">
+        <p className="ajuda">A etapa preenchida é a atual. As outras movem o card.</p>
+        <div className="etapas-funil">
+          {ETAPAS.filter((etapa) => etapa.id !== "perdida").map((etapa) =>
+            etapa.id === row.etapa ? (
+              <span key={etapa.id} className="etapa-atual">{etapa.nome}</span>
+            ) : (
+              <form key={etapa.id} action={moverEtapa}>
+                <input type="hidden" name="id" value={row.id} />
+                <input type="hidden" name="etapa" value={etapa.id} />
+                <input type="hidden" name="volta" value={`/negociacoes/${row.id}`} />
+                <BotaoSubmit variante="ghost" pergunta={etapa.id === "venda" ? "Marcar esta negociação como venda?" : `Mover para ${etapa.nome}?`}>
                   {etapa.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="btn btn-ink" type="submit">Atualizar etapa</button>
-        </form>
-        <form action={marcarEnviada}>
-          <input type="hidden" name="id" value={row.id} />
-          <button className="btn btn-ghost" type="submit">Marcar como enviada</button>
-        </form>
-        <form action={moverEtapa} style={{ display: "flex", gap: "0.4rem", alignItems: "end" }}>
-          <input type="hidden" name="id" value={row.id} />
-          <input type="hidden" name="etapa" value="venda" />
-          <input type="hidden" name="volta" value={`/negociacoes/${row.id}`} />
-          <button className="btn btn-primary" type="submit">Marcar venda</button>
-        </form>
+                </BotaoSubmit>
+              </form>
+            ),
+          )}
+          {row.etapa === "perdida" ? null : <MarcarPerdida id={row.id} volta={`/negociacoes/${row.id}`} />}
+        </div>
       </div>
-      <form action={moverEtapa} style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "end", marginBottom: "1rem" }}>
-        <input type="hidden" name="id" value={row.id} />
-        <input type="hidden" name="etapa" value="perdida" />
-        <input type="hidden" name="volta" value={`/negociacoes/${row.id}`} />
-        <label className="campo" style={{ flex: 1, minWidth: "16rem" }}>
-          <span>Se não fechar</span>
-          <input name="motivo" placeholder="Por que a negociação foi perdida" />
-        </label>
-        <button className="btn btn-danger" type="submit">Marcar perdida</button>
-      </form>
 
       <MesaCotacao
         admin={usuario.papel === "admin"}
@@ -127,8 +119,10 @@ export default async function NegociacaoPage({
         }}
       />
 
-      <section style={{ marginTop: "1.2rem" }}>
-        <h2>Cotações desta negociação</h2>
+      <section className="bloco">
+        <div className="bloco-topo">
+          <h2>Cotações desta negociação</h2>
+        </div>
         {cotacoes.length === 0 ? <p className="ajuda">Ainda não há retrato gravado. Gerar a cotação congela os números.</p> : null}
         <div className="grade">
           {cotacoes.map((cotacao) => {

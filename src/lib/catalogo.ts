@@ -1,3 +1,4 @@
+// Lê as tabelas de preço uma vez e guarda na memória. Se o admin editar, a gente limpa o cache.
 import type { Catalogo } from "@/lib/cotacao/tipos";
 import { fecharConexao, getDb, semearCatalogo } from "@/lib/db";
 
@@ -9,6 +10,7 @@ function json<T>(valor: unknown): T {
   return JSON.parse(String(valor)) as T;
 }
 
+// Junta tudo que o motor precisa: regionais, planos, faixas e a lista de veículos.
 export function lerCatalogoDoBanco(): Catalogo {
   const db = getDb();
   const regionais = db.prepare("SELECT * FROM regionais ORDER BY pos").all() as Linha[];
@@ -73,15 +75,18 @@ export function lerCatalogoDoBanco(): Catalogo {
   };
 }
 
+// Usar essa nas telas. A primeira chamada lê o banco, as próximas usam a memória.
 export function obterCatalogo(): Catalogo {
   if (!cache) cache = lerCatalogoDoBanco();
   return cache;
 }
 
+// Chamar depois de salvar configuração, senão a cotação continua com o preço velho.
 export function invalidarCatalogo() {
   cache = null;
 }
 
+// Apaga o catálogo editado e carrega o dados.json de novo. Negociações não são apagadas.
 export function restaurarPacoteOriginal() {
   const db = getDb();
   const tx = db.transaction(() => {

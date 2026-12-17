@@ -15,19 +15,23 @@ Vendas cota e anda o funil. Administração também edita regionais, bases, serv
 
 ## 1. Abrir a negociação
 
-Entre e clique em **Nova negociação**.
+Entre e clique em **Nova negociação**. A barra tem três passos: Cliente, Veículo, Onde e quando. O próximo passo só abre depois de **Continuar**.
 
-Preencha nome, celular, e-mail, placa e o estado onde o veículo circula. A regional sai desse estado. A base de quem vende já vem escolhida; a administração pode trocar a base.
+No cliente, preencha nome, celular e e-mail. No veículo, placa, tipo, marca, modelo, ano e valor FIPE. No último passo, o estado onde o veículo circula. A regional sai desse estado. A base de quem vende já vem escolhida; a administração pode trocar a base.
+
+**Criar negociação** abre a mesa. A proposta ainda não foi gerada.
 
 ## 2. Trazer o veículo
 
-Clique em **Carregar marcas** para buscar na tabela FIPE pública. Escolha marca, modelo e ano. O valor preenche sozinho.
+No passo do veículo, o bloco **Buscar na FIPE** lista marca, modelo e ano da tabela pública. Ao escolher o ano, o valor preenche sozinho.
 
 Se a consulta recusar, digite marca, modelo, ano e valor nos campos de baixo. O valor aceita o formato `77.829,00`.
 
-A data da cotação começa em hoje (horário de São Paulo) e pode ser alterada. Isso importa quando a tabela mudou: no Sudeste, a tabela antiga vale até 29/09/2026 e a nova começa em 30/09/2026.
+A data da cotação fica no passo **Onde e quando**, começa em hoje (horário de São Paulo) e pode ser alterada. Isso importa quando a tabela mudou: no Sudeste, a tabela antiga vale até 29/09/2026 e a nova começa em 30/09/2026.
 
 ## 3. Comparar os planos
+
+Na negociação aberta, a mesa segue em quatro passos. Cliente, veículo e data podem ser revistos. O preço aparece no passo **Plano e proposta**.
 
 A mesa mostra só os planos que a tabela oferece para aquele veículo e aquela regional.
 
@@ -48,11 +52,9 @@ A participação em evento vem da faixa: valor fixo ou percentual da FIPE. Ela n
 
 Clique em **Gerar cotação**. O sistema grava um retrato com número (por exemplo `000001`) e validade de 7 dias a partir da data da cotação.
 
-**Abrir proposta** mostra a página pública. **Copiar link** e **WhatsApp do cliente** mandam esse endereço. A página tem botão de imprimir.
+**Abrir proposta** mostra a página pública. O link pode ir no WhatsApp. A página tem botão de imprimir e não pede login.
 
-A proposta do exemplo abaixo é um Hyundai Creta Attitude 1.6 16V Flex Aut., FIPE R$ 77.829,00, circulando em São Paulo, cotado em 15/12/2026 na base Ligados Internos, plano Principal: adesão R$ 249,99, participação R$ 5.448,03, Essencial R$ 275,05 e Principal R$ 329,05. Válida até 22/12/2026.
-
-![Proposta 000001 no celular](docs/proposta.png)
+No carro nacional a proposta mostra os dois planos, com **Escolhido** no que foi marcado. Exemplo: Hyundai Creta Attitude 1.6 16V Flex Aut., FIPE R$ 77.829,00, circulando em São Paulo, cotado em 15/12/2026 na base Ligados Internos, plano Principal: adesão R$ 249,99, participação R$ 5.448,03, Essencial R$ 275,05 e Principal R$ 329,05. Válida até 22/12/2026.
 
 ## 5. Andar no funil
 
