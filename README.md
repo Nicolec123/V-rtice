@@ -52,6 +52,10 @@ A consulta FIPE usa a API pública `fipe.parallelum.com.br` e também aceita val
 - O banco local é SQLite (`better-sqlite3`), sem chave no código. A stack da vaga cita Supabase; aqui o avaliador cota assim que abre, sem criar projeto nem colar segredo. O esquema está nas tabelas criadas em `src/lib/db.ts`.
 - A equipe comercial vê o mesmo funil. A configuração é só da administração.
 
+## IA usada
+
+O teste pede commits com o Claude ou o Codex como autor ou coautor. Este projeto foi feito com o Cursor (Grok). Os commits trazem esse coautor. Não há commit do Claude nem do Codex.
+
 ## Manual
 
 O passo a passo de quem vende está em [MANUAL.md](MANUAL.md) e também na tela **Como cotar**, depois do login.
