@@ -4,6 +4,8 @@ Sistema de negociação de proteção veicular: o vendedor cadastra o cliente e 
 
 A marca é fictícia. O produto é proteção veicular, não seguro: a proposta deixa isso explícito.
 
+O app publicado está em https://v-rtice-production.up.railway.app. O passo a passo com as telas está em [MANUAL.md](MANUAL.md).
+
 ## Como rodar
 
 É preciso Node.js 22.
