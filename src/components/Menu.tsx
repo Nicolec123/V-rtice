@@ -2,6 +2,7 @@
 
 // Menu lateral. "use client" porque precisa saber a página atual para marcar o item.
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, ClipboardCheck, FileText, House, Kanban, LogOut, Plus, Settings, User } from "lucide-react";
@@ -30,6 +31,12 @@ export function Menu({ nome, papel }: { nome: string; papel: "admin" | "vendedor
   const itens = modulosDe(papel);
   // O clique em Sair só abre a pergunta. A saída acontece no Confirmar.
   const [perguntarSaida, setPerguntarSaida] = useState(false);
+  // O portal só existe no navegador, depois da primeira pintura.
+  const [montado, setMontado] = useState(false);
+
+  useEffect(() => {
+    setMontado(true);
+  }, []);
 
   useEffect(() => {
     if (!perguntarSaida) return;
@@ -39,6 +46,29 @@ export function Menu({ nome, papel }: { nome: string; papel: "admin" | "vendedor
     window.addEventListener("keydown", fechar);
     return () => window.removeEventListener("keydown", fechar);
   }, [perguntarSaida]);
+
+  // O diálogo vai para o body. Dentro do menu lateral, os cards da página passam por cima.
+  const dialogo =
+    perguntarSaida && montado
+      ? createPortal(
+          <div className="popup" role="dialog" aria-modal="true" aria-label="Confirmar saída" onClick={() => setPerguntarSaida(false)}>
+            <div className="popup-caixa confirma" onClick={(evento) => evento.stopPropagation()}>
+              <p className="olho">Confirmar</p>
+              <h2>Deseja sair?</h2>
+              <p className="ajuda">A sessão será encerrada e será preciso entrar de novo.</p>
+              <div className="popup-acoes">
+                <button className="btn btn-ghost" type="button" onClick={() => setPerguntarSaida(false)}>
+                  Cancelar
+                </button>
+                <button className="btn btn-ink" type="submit" form="sair-conta">
+                  Sair
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
     <aside className="lado">
@@ -64,29 +94,13 @@ export function Menu({ nome, papel }: { nome: string; papel: "admin" | "vendedor
           <span>{papel === "admin" ? "Administração" : "Vendas"}</span>
         </p>
         {/* POST, não link. Um GET com prefetch poderia sair da conta sozinho. */}
-        <form action="/sair" method="post">
+        <form id="sair-conta" action="/sair" method="post">
           <button className="linkish" type="button" onClick={() => setPerguntarSaida(true)}>
             <LogOut className="icone-menu" size={16} aria-hidden />
             Sair
           </button>
-          {perguntarSaida ? (
-            <div className="popup" role="dialog" aria-modal="true" aria-label="Confirmar saída" onClick={() => setPerguntarSaida(false)}>
-              <div className="popup-caixa confirma" onClick={(evento) => evento.stopPropagation()}>
-                <p className="olho">Confirmar</p>
-                <h2>Deseja sair?</h2>
-                <p className="ajuda">A sessão será encerrada e será preciso entrar de novo.</p>
-                <div className="popup-acoes">
-                  <button className="btn btn-ghost" type="button" onClick={() => setPerguntarSaida(false)}>
-                    Cancelar
-                  </button>
-                  <button className="btn btn-ink" type="submit">
-                    Sair
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
         </form>
+        {dialogo}
       </div>
     </aside>
   );
