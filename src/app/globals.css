@@ -213,6 +213,12 @@ select option:hover {
 .ficha-carro, .ficha-meta, .ficha-quem { color: var(--color-ink-soft); font-size: 0.95rem; grid-column: 1; }
 .ficha-valor { font-family: var(--font-display); font-size: 1.2rem; letter-spacing: -0.03em; margin: 0; grid-column: 2; grid-row: 1 / span 3; align-self: center; white-space: nowrap; }
 .ficha-nome, .ficha-carro, .ficha-meta, .ficha-quem { overflow-wrap: anywhere; }
+/* Filtro do funil: cards lado a lado, quebrando a linha, sem rolagem horizontal. */
+.funil-grade { display: block; overflow: visible; }
+.funil-grade .coluna { flex: none; width: 100%; min-width: 0; max-width: 100%; }
+.funil-grade .coluna-corpo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14.5rem, 100%), 1fr)); gap: 0.75rem; }
+.funil-grade .ficha { margin-bottom: 0; }
+.funil-quadro .paginacao { margin: 0.15rem -0.85rem -0.85rem; border-radius: 0 0 1.15rem 1.15rem; }
 .mover-card { margin-top: 0.75rem; }
 .mover-campo { margin: 0; }
 .perder { margin-top: 0.65rem; }

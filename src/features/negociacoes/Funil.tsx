@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { Aviso } from "@/components/Aviso";
 import { QuadroFunil } from "@/features/negociacoes/QuadroFunil";
+import { Paginacao } from "@/shared/ui/Paginacao";
 import { TituloPagina } from "@/shared/ui/TituloPagina";
 import { formatarData } from "@/lib/datas";
 import { getDb } from "@/lib/db";
 import { ETAPAS, etapaValida, nomeEtapa } from "@/lib/etapas";
 import { diaSp } from "@/lib/hoje";
+
+const TAMANHOS_PAGINA = new Set([20, 50, 100]);
 
 /** O que cada card do funil precisa mostrar. A query fica nesta feature, não na rota. */
 type Card = {
@@ -26,11 +29,14 @@ function dataValida(valor: string | undefined): string {
   return valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : "";
 }
 
-export async function Funil({ searchParams }: { searchParams: Promise<{ q?: string; erro?: string; ok?: string; etapa?: string; visao?: string; de?: string; ate?: string }> }) {
+export async function Funil({ searchParams }: { searchParams: Promise<{ q?: string; erro?: string; ok?: string; etapa?: string; visao?: string; de?: string; ate?: string; pagina?: string; por?: string }> }) {
   const sp = await searchParams;
   const termo = (sp.q ?? "").trim().toLowerCase();
   const de = dataValida(sp.de);
   const ate = dataValida(sp.ate);
+  const porPedido = Number(sp.por);
+  const por = TAMANHOS_PAGINA.has(porPedido) ? porPedido : 20;
+  const paginaPedida = Math.max(1, Number(sp.pagina) || 1);
   // Ver no início manda a etapa ou a visão. Sem isso, o funil abre inteiro.
   const etapa = sp.etapa && etapaValida(sp.etapa) ? sp.etapa : "";
   const visaoAbertas = !etapa && sp.visao === "abertas";
@@ -57,9 +63,20 @@ export async function Funil({ searchParams }: { searchParams: Promise<{ q?: stri
   const etapasVisiveis = etapa
     ? ETAPAS.filter((item) => item.id === etapa)
     : visaoAbertas
-      ? ETAPAS.filter((item) => abertas.has(item.id))
+      ? [{ id: "abertas", nome: "Abertas", pista: "Ainda no funil" }]
       : ETAPAS;
   const filtroDoInicio = Boolean(etapa || visaoAbertas);
+  // Qualquer filtro do início vira grade: abertas, vendas, perdidas e as outras etapas.
+  const grade = filtroDoInicio;
+  const paginas = filtradas.length === 0 ? 1 : Math.ceil(filtradas.length / por);
+  const pagina = Math.min(paginaPedida, paginas);
+  const cardsDaTela = grade ? filtradas.slice((pagina - 1) * por, pagina * por) : filtradas;
+  const extrasPagina: Record<string, string> = {};
+  if (sp.q) extrasPagina.q = sp.q;
+  if (etapa) extrasPagina.etapa = etapa;
+  if (visaoAbertas) extrasPagina.visao = "abertas";
+  if (de) extrasPagina.de = de;
+  if (ate) extrasPagina.ate = ate;
   const rotuloFiltro = visaoAbertas
     ? "Mostrando só as abertas."
     : etapa === "perdida"
@@ -112,7 +129,13 @@ export async function Funil({ searchParams }: { searchParams: Promise<{ q?: stri
         {de || ate ? (
           <p className="ajuda funil-periodo">Período do início: {de ? formatarData(de) : "…"} até {ate ? formatarData(ate) : "…"}. <Link href="/negociacoes">Ver o funil inteiro</Link></p>
         ) : null}
-        <QuadroFunil cards={filtradas} etapas={etapasVisiveis.map((etapa) => ({ id: etapa.id, nome: etapa.nome, pista: etapa.pista }))} />
+        <QuadroFunil
+          cards={cardsDaTela}
+          etapas={etapasVisiveis.map((item) => ({ id: item.id, nome: item.nome, pista: item.pista }))}
+          grade={grade}
+          total={grade ? filtradas.length : undefined}
+        />
+        {grade ? <Paginacao pagina={pagina} total={filtradas.length} por={por} caminho="/negociacoes" extras={extrasPagina} /> : null}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 // Ações da negociação: criar, salvar, prever o preço e congelar a proposta.
 import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirUsuario } from "@/lib/auth";
 import { obterCatalogo } from "@/lib/catalogo";
@@ -15,6 +16,14 @@ import { tokenSessao } from "@/lib/senha";
 
 function basesValidas(): string[] {
   return obterCatalogo().bases.map((base) => base.id);
+}
+
+// Depois de gravar, o Início e o funil precisam ler o banco de novo.
+function atualizarTelas(id?: string) {
+  revalidatePath("/");
+  revalidatePath("/negociacoes");
+  revalidatePath("/cotacoes");
+  if (id) revalidatePath(`/negociacoes/${id}`);
 }
 
 // Atualiza cliente, veículo e o ajuste (plano, cupom, adesão). Não mexe na etapa.
@@ -82,6 +91,7 @@ export async function criarNegociacao(entrada: CadastroNegociacao): Promise<{ er
       agora,
       agora,
     );
+  atualizarTelas(id);
   redirect(`/negociacoes/${id}`);
 }
 
@@ -97,6 +107,7 @@ export async function salvarCadastro(entrada: {
   const validado = validarCadastro(entrada.cadastro, usuario, basesValidas());
   if (!("ok" in validado)) return { erro: validado.erro };
   gravarNegociacao(entrada.id, validado.cadastro, limparAjuste(entrada.ajuste));
+  atualizarTelas(entrada.id);
   return { ok: true };
 }
 
@@ -204,6 +215,7 @@ export async function gerarCotacao(entrada: {
       .run(agora, entrada.id);
   }
 
+  atualizarTelas(entrada.id);
   return { ok: true, token, numero: snapshot.numero, resultado };
 }
 
@@ -232,6 +244,7 @@ export async function moverEtapa(formData: FormData) {
     )
     .run(etapa, etapa === "perdida" ? motivo : null, agoraIso(), id);
 
+  atualizarTelas(id);
   redirect(`${destino}?ok=${encodeURIComponent("Etapa atualizada.")}`);
 }
 
@@ -246,5 +259,6 @@ export async function marcarEnviada(formData: FormData) {
       .prepare("UPDATE negociacoes SET etapa = 'em_negociacao', atualizada_em = ? WHERE id = ?")
       .run(agoraIso(), id);
   }
+  atualizarTelas(id);
   redirect(`/negociacoes/${id}?ok=${encodeURIComponent("Negociação marcada como enviada ao cliente.")}`);
 }
