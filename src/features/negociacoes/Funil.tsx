@@ -4,7 +4,7 @@ import { QuadroFunil } from "@/features/negociacoes/QuadroFunil";
 import { TituloPagina } from "@/shared/ui/TituloPagina";
 import { formatarData } from "@/lib/datas";
 import { getDb } from "@/lib/db";
-import { ETAPAS } from "@/lib/etapas";
+import { ETAPAS, etapaValida, nomeEtapa } from "@/lib/etapas";
 import { diaSp } from "@/lib/hoje";
 
 /** O que cada card do funil precisa mostrar. A query fica nesta feature, não na rota. */
@@ -31,6 +31,9 @@ export async function Funil({ searchParams }: { searchParams: Promise<{ q?: stri
   const termo = (sp.q ?? "").trim().toLowerCase();
   const de = dataValida(sp.de);
   const ate = dataValida(sp.ate);
+  // Ver no início manda a etapa ou a visão. Sem isso, o funil abre inteiro.
+  const etapa = sp.etapa && etapaValida(sp.etapa) ? sp.etapa : "";
+  const visaoAbertas = !etapa && sp.visao === "abertas";
   const linhas = getDb()
     .prepare(
       `SELECT n.id, n.numero, n.cliente_nome, n.marca, n.modelo, n.uf, n.placa, n.valor_fipe_centavos, n.etapa, n.atualizada_em, u.nome AS vendedor_nome
@@ -42,14 +45,36 @@ export async function Funil({ searchParams }: { searchParams: Promise<{ q?: stri
   const abertas = new Set(["novo_lead", "cotacao", "em_negociacao"]);
   const filtradas = linhas.filter((item) => {
     const dia = diaSp(item.atualizada_em);
+    // Fora do período escolhido no início.
     if (de && dia < de) return false;
     if (ate && dia > ate) return false;
+    // Busca por cliente, marca, modelo, placa ou estado.
     if (termo && !`${item.cliente_nome} ${item.marca} ${item.modelo} ${item.placa} ${item.uf}`.toLowerCase().includes(termo)) return false;
-    if (sp.visao === "abertas") return abertas.has(item.etapa);
-    if (sp.etapa) return item.etapa === sp.etapa;
+    if (visaoAbertas) return abertas.has(item.etapa);
+    if (etapa) return item.etapa === etapa;
     return true;
   });
-  const etapasVisiveis = ETAPAS;
+  const etapasVisiveis = etapa
+    ? ETAPAS.filter((item) => item.id === etapa)
+    : visaoAbertas
+      ? ETAPAS.filter((item) => abertas.has(item.id))
+      : ETAPAS;
+  const filtroDoInicio = Boolean(etapa || visaoAbertas);
+  const rotuloFiltro = visaoAbertas
+    ? "Mostrando só as abertas."
+    : etapa === "perdida"
+      ? "Mostrando só as perdidas."
+      : etapa === "venda"
+        ? "Mostrando só as vendas."
+        : `Mostrando só: ${nomeEtapa(etapa)}.`;
+  const todosDoFunil = () => {
+    const params = new URLSearchParams();
+    if (sp.q) params.set("q", sp.q);
+    if (de) params.set("de", de);
+    if (ate) params.set("ate", ate);
+    const texto = params.toString();
+    return texto ? `/negociacoes?${texto}` : "/negociacoes";
+  };
 
   return (
     <div className="funil-pagina">
@@ -68,8 +93,8 @@ export async function Funil({ searchParams }: { searchParams: Promise<{ q?: stri
         <form action="/negociacoes" className="filtro-discreto">
           {de ? <input type="hidden" name="de" value={de} /> : null}
           {ate ? <input type="hidden" name="ate" value={ate} /> : null}
-          {sp.visao ? <input type="hidden" name="visao" value={sp.visao} /> : null}
-          {sp.etapa ? <input type="hidden" name="etapa" value={sp.etapa} /> : null}
+          {visaoAbertas ? <input type="hidden" name="visao" value="abertas" /> : null}
+          {etapa ? <input type="hidden" name="etapa" value={etapa} /> : null}
           <label className="campo">
             <span>Buscar</span>
             <input name="q" defaultValue={sp.q ?? ""} placeholder="Cliente, placa ou modelo" />
@@ -78,6 +103,12 @@ export async function Funil({ searchParams }: { searchParams: Promise<{ q?: stri
             Buscar
           </button>
         </form>
+        {filtroDoInicio ? (
+          <div className="funil-filtro">
+            <p className="ajuda">{rotuloFiltro}</p>
+            <Link className="btn btn-ink" href={todosDoFunil()}>Ver todos itens do funil</Link>
+          </div>
+        ) : null}
         {de || ate ? (
           <p className="ajuda funil-periodo">Período do início: {de ? formatarData(de) : "…"} até {ate ? formatarData(ate) : "…"}. <Link href="/negociacoes">Ver o funil inteiro</Link></p>
         ) : null}
